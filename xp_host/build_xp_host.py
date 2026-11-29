@@ -372,6 +372,24 @@ def run_cx_freeze_build():
     )
 
 
+def sign_xp_installer(exe_path):
+    """Tự động ký số Authenticode cho bộ cài đặt XP nếu máy build có signtool.exe và chứng chỉ."""
+    kit = os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), "Windows Kits", "10", "bin")
+    signtool = None
+    if os.path.isdir(kit):
+        for root, _dirs, files in os.walk(kit):
+            if "signtool.exe" in files and os.path.basename(root).lower() == "x64":
+                signtool = os.path.join(root, "signtool.exe")
+    if not signtool:
+        return
+    res = subprocess.run([
+        signtool, "sign", "/a", "/fd", "SHA256",
+        "/tr", "http://timestamp.digicert.com", "/td", "SHA256", exe_path,
+    ])
+    if res.returncode == 0:
+        print(f"  -> Đã ký số Authenticode: {exe_path}")
+
+
 def compile_xp_installer():
     iss_path = os.path.join(XP_DIR, "installer_xp_host.iss")
     islu_path = os.path.join(XP_DIR, "Vietnamese_xp.islu")
@@ -401,6 +419,7 @@ def compile_xp_installer():
         return False
     installer_out = os.path.join(ROOT_DIR, "EasyRemoteDesktopXPHost_Installer.exe")
     if os.path.isfile(installer_out):
+        sign_xp_installer(installer_out)
         mb = os.path.getsize(installer_out) / (1024.0 * 1024.0)
         print(f"  -> Đã tạo bộ cài đặt XP: {installer_out} ({mb:.2f} MB)")
         return True

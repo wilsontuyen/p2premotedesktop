@@ -16,6 +16,7 @@ import os
 import platform
 import queue
 import select
+import shutil
 import socket
 import subprocess
 import sys
@@ -501,6 +502,7 @@ class XPHostEngine:
                 r, _, _ = select.select([conn], [], [], 1.0)
                 if not r:
                     release_all_modifiers()
+                    self.clipboard_mgr.reset_remote_modifiers()
                     if time.time() - last_recv > 60.0:
                         client_state["running"] = False
                         break
@@ -531,6 +533,7 @@ class XPHostEngine:
         finally:
             in_q.put("STOP")
             release_all_modifiers()
+            self.clipboard_mgr.reset_remote_modifiers()
 
     def _handle_event(self, event, conn, password, client_state):
         ev_type = event.get("type")
@@ -547,7 +550,11 @@ class XPHostEngine:
             if tx is not None and ty is not None:
                 client_state["last_injected_cursor"] = (tx, ty)
                 client_state["last_client_mouse_ts"] = time.time()
-            send_mouse_click(event.get("button", "left"), event.get("pressed", False), tx, ty)
+            btn = event.get("button", "left")
+            pressed = bool(event.get("pressed", False))
+            # Kiểm tra mục Paste trên menu ngữ cảnh #32768 TRƯỚC khi cú click đóng menu
+            self.clipboard_mgr.on_remote_mouse_click(btn, pressed, tx, ty)
+            send_mouse_click(btn, pressed, tx, ty)
 
         elif ev_type == "mouse_scroll":
             attach_thread_to_active_desktop()
@@ -555,7 +562,10 @@ class XPHostEngine:
 
         elif ev_type == "key_event":
             attach_thread_to_active_desktop()
-            send_keyboard_event(event.get("key", ""), event.get("pressed", False))
+            k_name = event.get("key", "")
+            k_pressed = bool(event.get("pressed", False))
+            send_keyboard_event(k_name, k_pressed)
+            self.clipboard_mgr.on_remote_key_event(k_name, k_pressed)
 
         elif ev_type == "set_monitors":
             l_on = bool(event.get("left", True))
@@ -626,6 +636,45 @@ class XPHostEngine:
 
         elif ev_type == "request_download_batch":
             self._handle_batch_download(event, conn, password)
+
+        elif ev_type == "request_delete_item":
+            p = event.get("path")
+            try:
+                if p and os.path.isdir(p):
+                    shutil.rmtree(p)
+                elif p and os.path.exists(p):
+                    if sys.platform == "win32":
+                        ctypes.windll.kernel32.SetFileAttributesW(ctypes.c_wchar_p(p), 0x80)
+                    os.remove(p)
+                res = {"type": "delete_item_result", "success": True}
+            except Exception as e:
+                res = {"type": "delete_item_result", "success": False, "error": str(e)}
+            send_msg(conn, json.dumps(res).encode("utf-8"), password)
+
+        elif ev_type == "request_rename_item":
+            old_p = event.get("old_path")
+            new_n = os.path.basename(str(event.get("new_name") or "").strip())
+            try:
+                if not old_p or not new_n:
+                    raise ValueError("Invalid rename parameters")
+                new_p = os.path.join(os.path.dirname(old_p), new_n)
+                os.rename(old_p, new_p)
+                res = {"type": "rename_item_result", "success": True}
+            except Exception as e:
+                res = {"type": "rename_item_result", "success": False, "error": str(e)}
+            send_msg(conn, json.dumps(res).encode("utf-8"), password)
+
+        elif ev_type == "request_create_folder":
+            par_p = event.get("parent_path")
+            f_name = os.path.basename(str(event.get("folder_name") or "").strip())
+            try:
+                if not par_p or not f_name:
+                    raise ValueError("Invalid folder parameters")
+                os.makedirs(os.path.join(par_p, f_name), exist_ok=True)
+                res = {"type": "create_folder_result", "success": True}
+            except Exception as e:
+                res = {"type": "create_folder_result", "success": False, "error": str(e)}
+            send_msg(conn, json.dumps(res).encode("utf-8"), password)
 
     # ==========================================================================
     # 4. Built-in Remote File Manager Handlers (100% compatible with Viewer)

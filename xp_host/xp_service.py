@@ -157,6 +157,8 @@ class XPLocalControlServer:
                 self.engine.reload_passwords()
             elif cmd == "restart_signaling":
                 self.coordinator.restart_signaling()
+            elif cmd == "cancel_transfer":
+                self.engine.clipboard_mgr.cancel_transfer(paste_id=req.get("paste_id"))
 
             with self.engine.clients_lock:
                 n_clients = len(self.engine.active_clients)
@@ -170,6 +172,7 @@ class XPLocalControlServer:
                 "signaling_server": self.coordinator.signaling_server_active,
                 "active_clients": n_clients,
                 "status_text": self.last_status_text,
+                "clip_sync": self.engine.clipboard_mgr.get_ipc_sync_state(),
             }
             conn.sendall((json.dumps(resp) + "\n").encode("utf-8"))
         except Exception:

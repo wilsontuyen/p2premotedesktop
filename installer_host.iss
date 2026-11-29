@@ -45,14 +45,8 @@ english.InstallingKB=Installing Windows 7 Security Update (KB3063858)...
 vietnamese.InstallingKB=Đang cài đặt bản cập nhật bảo mật Windows 7 (KB3063858)...
 english.InstallingVCRedist=Installing Microsoft Visual C++ Runtime...
 vietnamese.InstallingVCRedist=Đang cài đặt Microsoft Visual C++ Runtime...
-english.FinishedRestartCustom=Setup has finished installing Easy Remote Desktop Host. To ensure all background services, network drivers, and system components work properly, a computer restart is recommended.%n%nWould you like to restart your computer now?
-vietnamese.FinishedRestartCustom=Đã hoàn tất cài đặt Easy Remote Desktop Host. Để đảm bảo dịch vụ chạy ngầm, driver mạng và các thành phần hệ thống hoạt động ổn định nhất, khuyến nghị bạn nên khởi động lại máy tính.%n%nBạn có muốn khởi động lại ngay bây giờ không?
 english.RestartLaterWarning=Notice: You chose to restart later. Please restart your computer before use to ensure all background services run stably.
 vietnamese.RestartLaterWarning=Lưu ý: Bạn đã chọn khởi động lại sau. Vui lòng khởi động lại máy tính trước khi sử dụng để các dịch vụ chạy ngầm và tính năng điều khiển từ xa hoạt động ổn định nhất.
-
-[Messages]
-FinishedRestartLabel={cm:FinishedRestartCustom}
-FinishedRestartMessage={cm:FinishedRestartCustom}
 
 [Dirs]
 Name: "{app}"; Permissions: users-modify

@@ -79,7 +79,7 @@ if getattr(sys, "frozen", False):
 # Cho phép chạy trực tiếp `python xp_host/app_xp.py` hoặc `python -m xp_host.app_xp`
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from xp_host.xp_clipboard import xp_set_clipboard_text
+    from xp_host.xp_clipboard import XPProgressWindow, xp_get_clipboard_files, xp_set_clipboard_files, xp_set_clipboard_text
     from xp_host.xp_config import (
         generate_session_password,
         get_base_dir,
@@ -109,7 +109,7 @@ if __package__ in (None, ""):
     )
     from xp_host.xp_signaling import XPNetworkCoordinator
 else:
-    from .xp_clipboard import xp_set_clipboard_text
+    from .xp_clipboard import XPProgressWindow, xp_get_clipboard_files, xp_set_clipboard_files, xp_set_clipboard_text
     from .xp_config import (
         generate_session_password,
         get_base_dir,
@@ -1058,6 +1058,9 @@ def run_xp_gui(start_minimized=False):
     # Đóng nút [X] trên cửa sổ -> thu nhỏ xuống khay đồng hồ XP để không rớt kết nối từ xa
     root.protocol("WM_DELETE_WINDOW", hide_to_tray)
 
+    svc_dialogs = {}
+    svc_clip_state = {"offer_id": 0, "text_seq": 0}
+
     def _periodic_tick():
         if h_restore_ev and sys.platform == "win32":
             try:
@@ -1069,8 +1072,51 @@ def run_xp_gui(start_minimized=False):
             local_engine.clipboard_mgr.process_gui_queue()
         else:
             st = query_running_service_ipc()
-            if st and st.get("status_text"):
-                status_var.set(st["status_text"])
+            if st:
+                if st.get("status_text"):
+                    status_var.set(st["status_text"])
+                cs = st.get("clip_sync") or {}
+                oid = int(cs.get("offer_id") or 0)
+                stubs = cs.get("stub_paths") or []
+                if oid > 0 and stubs and oid != svc_clip_state["offer_id"]:
+                    svc_clip_state["offer_id"] = oid
+                    # Đảm bảo file mồi CF_HDROP luôn nằm trong Clipboard của phiên User đang đăng nhập
+                    cur_files = xp_get_clipboard_files()
+                    if not cur_files or os.path.normcase(os.path.abspath(cur_files[0])) != os.path.normcase(os.path.abspath(stubs[0])):
+                        xp_set_clipboard_files(stubs)
+                elif oid == 0:
+                    svc_clip_state["offer_id"] = 0
+
+                tseq = int(cs.get("text_seq") or 0)
+                if tseq > svc_clip_state["text_seq"]:
+                    svc_clip_state["text_seq"] = tseq
+                    ltxt = cs.get("last_text")
+                    if ltxt and oid == 0:
+                        xp_set_clipboard_text(ltxt)
+
+                active_map = {}
+                for tr in cs.get("active_transfers") or []:
+                    pid = int(tr.get("paste_id") or 0)
+                    if not pid:
+                        continue
+                    active_map[pid] = tr
+                    if pid not in svc_dialogs:
+                        svc_dialogs[pid] = XPProgressWindow(
+                            root,
+                            "Truyền tệp từ xa (EasyRemoteDesktop XP)",
+                            tr.get("display_name") or "Files",
+                            tr.get("total") or 1,
+                            tr.get("dest_dir") or "",
+                            on_cancel=lambda j=pid: query_running_service_ipc({"cmd": "cancel_transfer", "paste_id": j}),
+                        )
+                    else:
+                        svc_dialogs[pid].update_bytes(tr.get("received") or 0, tr.get("total"))
+
+                for old_pid in list(svc_dialogs.keys()):
+                    if old_pid not in active_map:
+                        dlg = svc_dialogs.pop(old_pid, None)
+                        if dlg:
+                            dlg.close()
         root.after(250, _periodic_tick)
 
     root.after(250, _periodic_tick)

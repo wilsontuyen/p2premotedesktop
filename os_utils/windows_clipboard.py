@@ -1229,6 +1229,25 @@ class ClipboardSyncManager(ClipboardTextMixin, FileCopyClientMixin, FileCopyHost
                 cancelled = getattr(self, "_cancelled_paste_ids", None)
                 if cancelled:
                     cancelled.clear()
+            if getattr(self, "is_client", False):
+                self._last_sent_file_fp = None
+                self._last_sent_file_seq = None
+
+        if getattr(self, "is_client", False):
+            def _sync_initial_client_files():
+                try:
+                    if not self.active_sockets or self.pending_remote_files or is_own_clipboard_write():
+                        return
+                    init_files = get_clipboard_files(retries=1, allow_hdrop=True)
+                    if init_files:
+                        self._process_clipboard_change(provided_files=init_files, force=True)
+                except Exception:
+                    pass
+
+            t_init = threading.Timer(0.25, _sync_initial_client_files)
+            t_init.daemon = True
+            t_init.start()
+
         try:
             role = "HOST_HEADLESS" if (self.app and getattr(self.app, "is_headless", False)) else "CLIENT"
             log_overwrite_conflict(
