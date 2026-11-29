@@ -14,21 +14,42 @@ else:
 def get_logs_dir():
     """
     Trả về đường dẫn thư mục Logs của ứng dụng.
-    Ưu tiên 1: os.path.join(app_dir, "Logs")
-    Fallback: os.path.join(os.environ.get("LOCALAPPDATA", ""), "Easy Remote Desktop", "Logs")
-    Fallback cuối: os.path.join(os.environ.get("TEMP", os.path.expanduser("~")), "Easy Remote Desktop", "Logs")
+    - Chế độ QuickSupport: Ưu tiên %LOCALAPPDATA%\\EasyQuickSupport\\Logs để không sinh thư mục rác cạnh file .exe.
+    - Chế độ thường / Host: Ưu tiên os.path.join(app_dir, "Logs"), fallback sang LOCALAPPDATA / PROGRAMDATA / TEMP.
     Tự động tạo thư mục và kiểm tra quyền ghi.
     """
-    primary_dir = os.path.join(app_dir, "Logs")
-    candidates = [primary_dir]
-    lad = os.environ.get("LOCALAPPDATA", "")
-    if lad:
-        candidates.append(os.path.join(lad, "Easy Remote Desktop", "Logs"))
-    pd = os.environ.get("PROGRAMDATA", "")
-    if pd:
-        candidates.append(os.path.join(pd, "Easy Remote Desktop", "Logs"))
-    temp = os.environ.get("TEMP", os.path.expanduser("~"))
-    candidates.append(os.path.join(temp, "Easy Remote Desktop", "Logs"))
+    is_qs = False
+    qs_base = ""
+    try:
+        from core.config import is_quicksupport_mode, get_quicksupport_storage_dir
+        if is_quicksupport_mode():
+            is_qs = True
+            qs_base = get_quicksupport_storage_dir()
+    except Exception:
+        if "--quicksupport" in sys.argv or "--qs" in sys.argv:
+            is_qs = True
+            qs_base = os.path.join(
+                os.environ.get("LOCALAPPDATA") or os.environ.get("TEMP", os.path.expanduser("~")),
+                "EasyQuickSupport",
+            )
+
+    if is_qs and qs_base:
+        primary_dir = os.path.join(qs_base, "Logs")
+        candidates = [
+            primary_dir,
+            os.path.join(os.environ.get("TEMP", os.path.expanduser("~")), "EasyQuickSupport", "Logs"),
+        ]
+    else:
+        primary_dir = os.path.join(app_dir, "Logs")
+        candidates = [primary_dir]
+        lad = os.environ.get("LOCALAPPDATA", "")
+        if lad:
+            candidates.append(os.path.join(lad, "Easy Remote Desktop", "Logs"))
+        pd = os.environ.get("PROGRAMDATA", "")
+        if pd:
+            candidates.append(os.path.join(pd, "Easy Remote Desktop", "Logs"))
+        temp = os.environ.get("TEMP", os.path.expanduser("~"))
+        candidates.append(os.path.join(temp, "Easy Remote Desktop", "Logs"))
 
     for d in candidates:
         try:

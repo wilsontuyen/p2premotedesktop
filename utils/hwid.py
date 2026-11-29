@@ -8,6 +8,17 @@ HWID_FILENAME = "host_hwid.txt"
 
 
 def _hwid_data_dir():
+    try:
+        from core.config import is_quicksupport_mode, get_quicksupport_storage_dir
+        if is_quicksupport_mode():
+            qs_data = os.path.join(get_quicksupport_storage_dir(), "Data")
+            try:
+                os.makedirs(qs_data, exist_ok=True)
+            except Exception:
+                pass
+            return qs_data
+    except Exception:
+        pass
     if getattr(sys, "frozen", False):
         base_dir = os.path.dirname(sys.executable)
     else:

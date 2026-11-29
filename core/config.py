@@ -45,6 +45,73 @@ def parse_signaling_host_entry(entry, default_port=None):
     return raw, int(default_port)
 
 
+def get_outer_executable():
+    """Trả về đường dẫn file .exe ngoài cùng (hỗ trợ cả Nuitka --onefile lẫn --standalone)."""
+    onefile_bin = os.environ.get("NUITKA_ONEFILE_BINARY", "")
+    if onefile_bin and os.path.exists(onefile_bin):
+        return os.path.abspath(onefile_bin)
+    is_comp = getattr(sys, "frozen", False) or ("__compiled__" in globals()) or hasattr(sys, "__compiled__")
+    if not is_comp:
+        try:
+            main_mod = sys.modules.get("__main__")
+            is_comp = hasattr(main_mod, "__compiled__")
+        except Exception:
+            pass
+    if is_comp and sys.argv and sys.argv[0]:
+        cand = os.path.abspath(sys.argv[0])
+        if cand.lower().endswith(".exe") and os.path.exists(cand):
+            return cand
+    return os.path.abspath(sys.executable)
+
+
+def is_quicksupport_mode():
+    """Chế độ QuickSupport (kiểu TeamViewer QS): 1 file chạy ngay, mật khẩu phiên tạm, đóng là thoát hẳn."""
+    if "--quicksupport" in sys.argv or "--qs" in sys.argv:
+        return True
+    try:
+        from host_build_flag import QUICKSUPPORT_BUILD
+        if QUICKSUPPORT_BUILD:
+            return True
+    except Exception:
+        pass
+    try:
+        names = [
+            os.path.basename(get_outer_executable()).lower(),
+            os.path.basename(sys.argv[0] if sys.argv else "").lower(),
+        ]
+        for nm in names:
+            if ("quicksupport" in nm) or ("easyqs" in nm):
+                return True
+    except Exception:
+        pass
+    return False
+
+
+def get_quicksupport_storage_dir():
+    """Thư mục lưu ẩn dữ liệu tạm (ID máy, ngôn ngữ, log) của QuickSupport trong %LOCALAPPDATA%\\EasyQuickSupport."""
+    base = (
+        os.environ.get("LOCALAPPDATA")
+        or os.environ.get("APPDATA")
+        or os.environ.get("TEMP")
+        or os.path.expanduser("~")
+    )
+    qs_dir = os.path.join(base, "EasyQuickSupport")
+    try:
+        os.makedirs(qs_dir, exist_ok=True)
+    except Exception:
+        pass
+    return qs_dir
+
+
+def get_server_ini_path(for_write=False):
+    """Đường dẫn đọc/ghi server.ini (ưu tiên %LOCALAPPDATA%\\EasyQuickSupport\\server.ini khi chạy QuickSupport)."""
+    if is_quicksupport_mode():
+        qs_ini = os.path.join(get_quicksupport_storage_dir(), "server.ini")
+        if for_write or os.path.exists(qs_ini):
+            return qs_ini
+    return os.path.join(app_dir, "server.ini")
+
+
 def reload_signaling_config():
     """Đọc lại danh sách máy chủ và cổng Signaling từ server.ini."""
     global SIGNALING_SERVER_HOSTS, SIGNALING_SERVER_PORT
@@ -52,7 +119,7 @@ def reload_signaling_config():
     port = 8765
     try:
         server_config = configparser.ConfigParser()
-        ini_path = os.path.join(app_dir, 'server.ini')
+        ini_path = get_server_ini_path(for_write=False)
         server_config.read(ini_path, encoding='utf-8')
         if 'server' in server_config:
             hosts_str = server_config['server'].get('host', 'homed.auavn.com')
@@ -84,7 +151,9 @@ ENABLE_CLIPBOARD_SYNC = True
 
 
 def is_host_only_mode():
-    """Incoming-only Host UI (TeamViewer Host style)."""
+    """Incoming-only Host UI (TeamViewer Host / QuickSupport style)."""
+    if is_quicksupport_mode():
+        return True
     if "--host" in sys.argv or "--host-only" in sys.argv:
         return True
     try:
@@ -94,7 +163,7 @@ def is_host_only_mode():
     except Exception:
         pass
     try:
-        name = os.path.basename(sys.executable if getattr(sys, "frozen", False) else sys.argv[0]).lower()
+        name = os.path.basename(get_outer_executable() if getattr(sys, "frozen", False) else sys.argv[0]).lower()
         return ("host" in name) and ("service" not in name)
     except Exception:
         return False

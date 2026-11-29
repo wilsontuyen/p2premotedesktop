@@ -17,13 +17,13 @@ INSTALLER_NAME = "EasyRemoteDesktopHost_Installer.exe"
 
 def write_host_flag():
     with open(flag_path, "w", encoding="utf-8") as f:
-        f.write("HOST_ONLY_BUILD = True\n")
+        f.write("HOST_ONLY_BUILD = True\nQUICKSUPPORT_BUILD = False\n")
 
 
 def remove_host_flag():
     try:
         with open(flag_path, "w", encoding="utf-8") as f:
-            f.write("HOST_ONLY_BUILD = False\n")
+            f.write("HOST_ONLY_BUILD = False\nQUICKSUPPORT_BUILD = False\n")
     except Exception:
         pass
 

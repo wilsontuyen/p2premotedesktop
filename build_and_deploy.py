@@ -52,7 +52,7 @@ def verify_project_syntax(ws_dir=workspace_dir, log_fn=log):
         "app.py", "host.py", "client.py", "signaling_server.py", "windows_service.py",
         "windows_service_loop.py", "linux_service_loop.py", "clipboard_agent.py",
         "clipboardtext.py", "filecopyhost.py", "filecopyclient.py", "pclist.py",
-        "host_build_flag.py", "build_and_deploy.py", "build_host.py", "build_signaling.py"
+        "host_build_flag.py", "build_and_deploy.py", "build_host.py", "build_quicksupport.py", "build_signaling.py"
     ]
     files_to_check = [os.path.join(ws_dir, f) for f in official_root if os.path.exists(os.path.join(ws_dir, f))]
     
@@ -179,7 +179,7 @@ def main():
     flag_file = os.path.join(workspace_dir, "host_build_flag.py")
     try:
         with open(flag_file, "w", encoding="utf-8") as f:
-            f.write("HOST_ONLY_BUILD = False\n")
+            f.write("HOST_ONLY_BUILD = False\nQUICKSUPPORT_BUILD = False\n")
     except Exception:
         pass
     # Không tắt app/service đang chạy — build ra dist riêng, không đụng process đang mở.

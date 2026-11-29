@@ -521,5 +521,14 @@
   "Đang thử kết nối tới signaling server": "Trying to connect to signaling server",
   "Thử kết nối lại trong vòng {sec} giây...": "Retrying connection in {sec} seconds...",
   "Thử kết nối lại trong vòng": "Retrying connection in",
-  "Đã cập nhật máy chủ thành công!\nĐang kết nối lại tới máy chủ Signaling mới...": "Server updated successfully!\nReconnecting to the new Signaling server..."
+  "Đã cập nhật máy chủ thành công!\nĐang kết nối lại tới máy chủ Signaling mới...": "Server updated successfully!\nReconnecting to the new Signaling server...",
+  "EASY QUICKSUPPORT": "EASY QUICKSUPPORT",
+  "Hỗ trợ từ xa tức thì — Đóng cửa sổ để kết thúc phiên": "Instant Remote Support — Close window to end session",
+  "ID của bạn:": "Your ID:",
+  "Mật khẩu tạm thời:": "Temporary Password:",
+  "Sẵn sàng kết nối (Kết nối an toàn)": "Ready to connect (secure connection)",
+  "🟢 Đang được hỗ trợ bởi: {peers}": "🟢 Supported by: {peers}",
+  "❌ Kết thúc phiên hỗ trợ": "❌ End Support Session",
+  "Kết thúc phiên hỗ trợ": "End Support Session",
+  "Đang có kỹ thuật viên kết nối hỗ trợ máy của bạn.\nBạn có muốn ngắt kết nối và đóng Easy QuickSupport không?": "A technician is currently connected to support your computer.\nDo you want to disconnect and close Easy QuickSupport?"
 }

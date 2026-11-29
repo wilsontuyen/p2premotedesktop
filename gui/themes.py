@@ -267,8 +267,16 @@ def change_app_theme(app):
     popen_kwargs = {}
     if sys.platform == "win32":
         popen_kwargs["creationflags"] = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
-        
-    new_proc = subprocess.Popen([sys.executable] + clean_args + ["--delay-startup", "2.0"], **popen_kwargs)
+
+    launch_exe = sys.executable
+    if is_compiled_app:
+        try:
+            from core.config import get_outer_executable
+            launch_exe = get_outer_executable()
+        except Exception:
+            pass
+
+    new_proc = subprocess.Popen([launch_exe] + clean_args + ["--delay-startup", "2.0"], **popen_kwargs)
     try:
         # destroy() có luồng dọn dẹp kill toàn bộ tiến trình con -> loại trừ tiến trình mới khỏi danh sách kill
         app._restart_pids = (new_proc.pid,)

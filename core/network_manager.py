@@ -265,10 +265,11 @@ def client_quick_link_probe(sock, password, status_cb=None):
     return net_class, ping, bandwidth
 from network.upnp import attempt_upnp_forward
 try:
-    from host_build_flag import HOST_ONLY_BUILD
+    from host_build_flag import HOST_ONLY_BUILD, QUICKSUPPORT_BUILD
 except Exception:
     HOST_ONLY_BUILD = False
-if HOST_ONLY_BUILD:
+    QUICKSUPPORT_BUILD = False
+if HOST_ONLY_BUILD or QUICKSUPPORT_BUILD:
     run_client_viewer_loop = None
 else:
     from core.viewer import run_client_viewer_loop
@@ -290,9 +291,16 @@ class NetworkMixin:
         if sys.platform != "win32":
             return
         try:
-            exe_path = sys.executable if getattr(sys, 'frozen', False) else os.path.abspath(sys.argv[0])
             from os_utils.windows_system import ensure_firewall_rule_native
-            ensure_firewall_rule_native("EasyRemoteDesktop_P2P", exe_path)
+            is_comp = getattr(sys, "frozen", False) or ("__compiled__" in globals()) or hasattr(sys, "__compiled__")
+            inner_exe = os.path.abspath(sys.executable) if is_comp else os.path.abspath(sys.argv[0])
+            rule_prefix = "EasyQuickSupport_P2P" if getattr(self, "is_quicksupport", False) else "EasyRemoteDesktop_P2P"
+            ensure_firewall_rule_native(rule_prefix, inner_exe)
+            if is_comp:
+                from core.config import get_outer_executable
+                outer_exe = get_outer_executable()
+                if outer_exe and os.path.normcase(outer_exe) != os.path.normcase(inner_exe):
+                    ensure_firewall_rule_native(rule_prefix + "_Launcher", outer_exe)
         except Exception:
             pass
 

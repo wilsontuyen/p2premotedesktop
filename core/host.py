@@ -38,7 +38,7 @@ from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
-from utils.logger import log_debug, log_activity, log_file_transfer
+from utils.logger import get_log_filepath, log_debug, log_activity, log_file_transfer
 from network.socket_utils import send_msg, recv_msg, is_lan_socket, tune_socket_for_lan_bulk
 from utils.input_simulator import send_input_keyboard_event, send_input_mouse_click, send_input_mouse_click_at, send_input_mouse_move, send_input_mouse_scroll
 from core.clipboard_agent import ClipboardSyncManager, clipboard_sync_manager, run_clipboard_agent_mode, CLIPBOARD_PKT_TYPES
@@ -3125,7 +3125,10 @@ class HostMixin:
                     print(f"[Host Service] Failed to reload password from session_pass.txt during handshake: {e}")
 
             try:
-                self.fixed_password = self.load_fixed_password_from_xml()
+                if getattr(self, "is_quicksupport", False):
+                    self.fixed_password = ""
+                else:
+                    self.fixed_password = self.load_fixed_password_from_xml()
             except Exception as e:
                 print(f"[Host] Failed to reload fixed password from XML during handshake: {e}")
 
@@ -3304,7 +3307,7 @@ class HostMixin:
                     chk_reason = f"Error: {ex}"
                 
                 try:
-                    with open("domain_debug.log", "a", encoding="utf-8-sig") as df:
+                    with open(get_log_filepath("domain_debug.log"), "a", encoding="utf-8-sig") as df:
                         df.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] - Host domain check: is_domain={is_domain}, reason={chk_reason}\n")
                 except:
                     pass
@@ -3336,7 +3339,15 @@ class HostMixin:
                 }).encode('utf-8')
                 send_msg(conn, res_info, client_pass)
                 
-                client_state = {"running": True, "net_class": "medium", "wake_event": threading.Event()}
+                client_state = {
+                    "running": True,
+                    "net_class": "medium",
+                    "wake_event": threading.Event(),
+                    "conn": conn,
+                    "pass": client_pass,
+                    "computer_name": client_comp,
+                    "client_id": fmt_client_id,
+                }
                 
                 # Speed test: WAN đo 1 vòng. LAN: client không gửi result trước khi mở viewer
                 # (tránh flood JPEG rồi nhân socket → mất kết nối ngay). Ping từ viewer = sẵn sàng.
@@ -3394,6 +3405,8 @@ class HostMixin:
                     self.after(100, self.force_repaint)
                 
                 self.active_clients[addr] = client_state
+                if hasattr(self, "refresh_quicksupport_session_banner"):
+                    self.after(0, self.refresh_quicksupport_session_banner)
                 
                 addrs_str = ", ".join([str(a[0]) for a in self.active_clients.keys()])
                 self.update_status(_("Đang dùng máy chủ {addrs}").format(addrs=addrs_str))
@@ -3427,6 +3440,8 @@ class HostMixin:
                     
                     if addr in self.active_clients:
                         del self.active_clients[addr]
+                    if hasattr(self, "refresh_quicksupport_session_banner"):
+                        self.after(0, self.refresh_quicksupport_session_banner)
                         
                     if self.active_clients:
                         addrs_str = ", ".join([str(a[0]) for a in self.active_clients.keys()])
@@ -4383,7 +4398,7 @@ class HostMixin:
                         except Exception as e:
                             import traceback
                             try:
-                                with open("host_error.log", "a", encoding="utf-8-sig") as f:
+                                with open(get_log_filepath("host_error.log"), "a", encoding="utf-8-sig") as f:
                                     f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] [Host] Screen Sender Error: {e}\n{traceback.format_exc()}\n")
                             except Exception:
                                 pass
@@ -4668,7 +4683,7 @@ class HostMixin:
                 is_locked = (get_desktop_name() or "default") not in ("default", "", "agprivacydesk")
             
             try:
-                with open("domain_debug.log", "a", encoding="utf-8-sig") as df:
+                with open(get_log_filepath("domain_debug.log"), "a", encoding="utf-8-sig") as df:
                     df.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] - Host check_domain query response: is_domain={is_domain}, reason={chk_reason}, is_locked={is_locked}\n")
             except:
                 pass

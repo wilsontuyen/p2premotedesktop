@@ -561,5 +561,14 @@
   "Đang thử kết nối tới signaling server": "Đang thử kết nối tới signaling server",
   "Thử kết nối lại trong vòng {sec} giây...": "Thử kết nối lại trong vòng {sec} giây...",
   "Thử kết nối lại trong vòng": "Thử kết nối lại trong vòng",
-  "Đã cập nhật máy chủ thành công!\nĐang kết nối lại tới máy chủ Signaling mới...": "Đã cập nhật máy chủ thành công!\nĐang kết nối lại tới máy chủ Signaling mới..."
+  "Đã cập nhật máy chủ thành công!\nĐang kết nối lại tới máy chủ Signaling mới...": "Đã cập nhật máy chủ thành công!\nĐang kết nối lại tới máy chủ Signaling mới...",
+  "EASY QUICKSUPPORT": "EASY QUICKSUPPORT",
+  "Hỗ trợ từ xa tức thì — Đóng cửa sổ để kết thúc phiên": "Hỗ trợ từ xa tức thì — Đóng cửa sổ để kết thúc phiên",
+  "ID của bạn:": "ID của bạn:",
+  "Mật khẩu tạm thời:": "Mật khẩu tạm thời:",
+  "Sẵn sàng kết nối (Kết nối an toàn)": "Sẵn sàng kết nối (Kết nối an toàn)",
+  "🟢 Đang được hỗ trợ bởi: {peers}": "🟢 Đang được hỗ trợ bởi: {peers}",
+  "❌ Kết thúc phiên hỗ trợ": "❌ Kết thúc phiên hỗ trợ",
+  "Kết thúc phiên hỗ trợ": "Kết thúc phiên hỗ trợ",
+  "Đang có kỹ thuật viên kết nối hỗ trợ máy của bạn.\nBạn có muốn ngắt kết nối và đóng Easy QuickSupport không?": "Đang có kỹ thuật viên kết nối hỗ trợ máy của bạn.\nBạn có muốn ngắt kết nối và đóng Easy QuickSupport không?"
 }

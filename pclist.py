@@ -63,7 +63,13 @@ _CONFIG_FILENAMES = (
 
 
 def get_app_base_dir():
-    """Trả về thư mục chính của ứng dụng đang chạy (không dùng CWD hay APPDATA)."""
+    """Trả về thư mục chính của ứng dụng đang chạy (riêng QuickSupport dùng %LOCALAPPDATA%\\EasyQuickSupport)."""
+    try:
+        from core.config import is_quicksupport_mode, get_quicksupport_storage_dir
+        if is_quicksupport_mode():
+            return get_quicksupport_storage_dir()
+    except Exception:
+        pass
     if getattr(sys, "frozen", False) or getattr(sys, "__compiled__", False) or ("__compiled__" in globals()):
         exe_dir = os.path.dirname(os.path.abspath(sys.executable))
     else:

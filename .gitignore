@@ -12,6 +12,7 @@ dist/
 dist_nuitka/
 dist_nuitka_host/
 dist_nuitka_host_service/
+dist_nuitka_qs/
 dist_xp_host/
 build_xp_tmp/
 dist_service/

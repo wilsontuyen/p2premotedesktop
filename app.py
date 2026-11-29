@@ -160,10 +160,11 @@ import sys
 from core.clipboard_agent import ClipboardSyncManager, clipboard_sync_manager, run_clipboard_agent_mode
 from core.host import encrypt_text, decrypt_text
 try:
-    from host_build_flag import HOST_ONLY_BUILD
+    from host_build_flag import HOST_ONLY_BUILD, QUICKSUPPORT_BUILD
 except Exception:
     HOST_ONLY_BUILD = False
-if HOST_ONLY_BUILD:
+    QUICKSUPPORT_BUILD = False
+if HOST_ONLY_BUILD or QUICKSUPPORT_BUILD:
     run_client_viewer_loop = None
 else:
     from core.viewer import run_client_viewer_loop
@@ -200,7 +201,7 @@ from gui.window_icon import install_toplevel_app_icon, set_dialog_app_icon
 install_toplevel_app_icon()
 
 
-if HOST_ONLY_BUILD:
+if HOST_ONLY_BUILD or QUICKSUPPORT_BUILD:
     pygame = None
 else:
     import pygame
@@ -498,7 +499,8 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
         # mang phia viewer; thay vao do noi toi broker qua IPC noi bo.
         self.is_capture_worker = "--capture-worker" in sys.argv
         self.is_headless = ("--headless" in sys.argv) or self.is_capture_worker
-        self.is_host_only = is_host_only_mode()
+        self.is_quicksupport = is_quicksupport_mode()
+        self.is_host_only = is_host_only_mode() or self.is_quicksupport
         
         # Tạm ẩn cửa sổ trắng trong lúc khởi tạo giao diện
         self.withdraw()
@@ -513,7 +515,7 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
             pass
 
         try:
-            mode_name = "headless" if self.is_headless else ("host" if self.is_host_only else "GUI")
+            mode_name = "headless" if self.is_headless else ("quicksupport" if self.is_quicksupport else ("host" if self.is_host_only else "GUI"))
             try:
                 from utils.logger import install_tkinter_exception_hook
                 install_tkinter_exception_hook(self, role_name=mode_name)
@@ -622,7 +624,8 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
                                     advapi32.CloseServiceHandle(h_scm)
                         except Exception as te:
                             print(f"[Diagnostics] Failed to query SCM service: {te}")
-                    threading.Thread(target=_diag_scm_service, name="DiagSCMService", daemon=True).start()
+                    if not getattr(self, "is_quicksupport", False):
+                        threading.Thread(target=_diag_scm_service, name="DiagSCMService", daemon=True).start()
             except Exception as de:
                 print(f"[Diagnostics] Diagnostics gathering failed: {de}")
         except Exception as e:
@@ -691,7 +694,12 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
             clipboard_sync_manager.register_app(self)
         
         # Window attributes
-        title_text = "Easy Remote Desktop Host" if getattr(self, "is_host_only", False) else "Easy Remote Desktop"
+        if getattr(self, "is_quicksupport", False):
+            title_text = "Easy QuickSupport"
+        elif getattr(self, "is_host_only", False):
+            title_text = "Easy Remote Desktop Host"
+        else:
+            title_text = "Easy Remote Desktop"
         # Host never runs as Android client; skip Android title decoration.
         if not (HOST_ONLY_BUILD or getattr(self, "is_host_only", False)):
             try:
@@ -893,7 +901,8 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
                 if "/opt/p2p_remote" in exe_path_abs:
                     self.is_service_active = True
             elif sys.platform == "win32":
-                self.ensure_host_background_agent()
+                if not getattr(self, "is_quicksupport", False):
+                    self.ensure_host_background_agent()
                 self.is_service_active = self.check_if_service_active()
                 print(f"[Host GUI] Background host running: {self.is_service_active}")
 
@@ -925,28 +934,30 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
                 print(f"[Host GUI] Failed to save session password: {e}")
         # Migrate old fixed_password.txt (in app main dir only) to XML if it exists
         self.fixed_password = ""
-        old_fp_file = os.path.join(get_app_base_dir(), "fixed_password.txt")
-        if os.path.exists(old_fp_file):
-            try:
-                with open(old_fp_file, "r", encoding="utf-8") as f:
-                    encrypted = f.read().strip()
-                    if encrypted:
-                        self.fixed_password = decrypt_text(encrypted)
-                if self.fixed_password:
-                    self.save_fixed_password_to_xml(self.fixed_password)
-                os.remove(old_fp_file)
-                print("[Migration] Đã di trú mật khẩu cố định sang saved_computers.xml và xóa tệp cũ!")
-            except Exception as e:
-                print(f"[Config] Lỗi di trú mật khẩu cố định: {e}")
-        else:
-            self.fixed_password = self.load_fixed_password_from_xml()
+        if not getattr(self, "is_quicksupport", False):
+            old_fp_file = os.path.join(get_app_base_dir(), "fixed_password.txt")
+            if os.path.exists(old_fp_file):
+                try:
+                    with open(old_fp_file, "r", encoding="utf-8") as f:
+                        encrypted = f.read().strip()
+                        if encrypted:
+                            self.fixed_password = decrypt_text(encrypted)
+                    if self.fixed_password:
+                        self.save_fixed_password_to_xml(self.fixed_password)
+                    os.remove(old_fp_file)
+                    print("[Migration] Đã di trú mật khẩu cố định sang saved_computers.xml và xóa tệp cũ!")
+                except Exception as e:
+                    print(f"[Config] Lỗi di trú mật khẩu cố định: {e}")
+            else:
+                self.fixed_password = self.load_fixed_password_from_xml()
 
         # Đồng bộ tức thời mật khẩu phiên & mật khẩu cố định xuống RAM của Broker (Session 0) khi mở GUI (KHÔNG ghi đè saved_computers.xml)
         if not self.is_headless and sys.platform == "win32":
-            def _sync_broker_init_pw(sp=self.my_password, fp=self.fixed_password):
+            _is_qs_init = getattr(self, "is_quicksupport", False)
+            def _sync_broker_init_pw(sp=self.my_password, fp=None if _is_qs_init else (self.fixed_password or "")):
                 try:
                     from core.broker import notify_broker_password_update
-                    notify_broker_password_update(session_password=sp, fixed_password=fp or "", persist_disk=False)
+                    notify_broker_password_update(session_password=sp, fixed_password=fp, persist_disk=False)
                 except Exception:
                     pass
             threading.Thread(target=_sync_broker_init_pw, daemon=True).start()
@@ -1191,7 +1202,12 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
             import subprocess
             import os
             if getattr(sys, 'frozen', False) or is_compiled:
-                subprocess.Popen([sys.executable] + sys.argv[1:])
+                launch_exe = get_outer_executable()
+                new_p = subprocess.Popen([launch_exe] + sys.argv[1:])
+                try:
+                    self._restart_pids = (new_p.pid,)
+                except Exception:
+                    pass
                 os._exit(0)
             else:
                 subprocess.Popen([sys.executable] + sys.argv)
@@ -2177,9 +2193,11 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
             
             try:
                 import configparser
-                ini_file = os.path.join(app_dir, 'server.ini')
+                read_ini = _sig_cfg.get_server_ini_path(for_write=False)
+                ini_file = _sig_cfg.get_server_ini_path(for_write=True)
                 config = configparser.ConfigParser()
-                config.read(ini_file, encoding='utf-8')
+                if os.path.exists(read_ini):
+                    config.read(read_ini, encoding='utf-8')
                 if 'server' not in config:
                     config.add_section('server')
                 config['server']['host'] = ", ".join(new_hosts_list)
@@ -2903,7 +2921,12 @@ Comment=Remote Desktop P2P AutoStart
         about.grab_set()
         
         # Thiết kế giao diện premium cho dialog About
-        title_label = tk.Label(about, text="Easy Remote Desktop Host" if getattr(self, "is_host_only", False) else "Easy Remote Desktop", font=("Inter", 13, "bold"), fg=self.text_white, bg=self.bg_color)
+        about_title_str = (
+            "Easy QuickSupport"
+            if getattr(self, "is_quicksupport", False)
+            else ("Easy Remote Desktop Host" if getattr(self, "is_host_only", False) else "Easy Remote Desktop")
+        )
+        title_label = tk.Label(about, text=about_title_str, font=("Inter", 13, "bold"), fg=self.text_white, bg=self.bg_color)
         title_label.pack(pady=(15, 2))
         
         ai_label = tk.Label(about, text=_("AI Pro Version"), font=("Inter", 9, "bold"), fg=self.btn_color, bg=self.bg_color)
@@ -3296,7 +3319,10 @@ Comment=Remote Desktop P2P AutoStart
 
     def update_status(self, text, is_error=False, blink=False, is_success=False):
         def _do_update():
-            self.status_var.set(_("Trạng thái:") + f" {text}")
+            if getattr(self, "is_quicksupport", False) and (is_success or _("thành công") in text.lower() or _("sẵn sàng") in text.lower()) and not is_error and not blink:
+                self.status_var.set(_("Sẵn sàng kết nối (Kết nối an toàn)"))
+            else:
+                self.status_var.set(_("Trạng thái:") + f" {text}")
             
             if not hasattr(self, 'lbl_status'):
                 return
@@ -3305,15 +3331,24 @@ Comment=Remote Desktop P2P AutoStart
                 self.after_cancel(self._blink_job)
                 self._blink_job = None
                 
+            dot_w = getattr(self, "lbl_status_dot", None)
             if blink:
                 self.lbl_status.config(fg="#FF4D4D")
+                if dot_w is not None:
+                    dot_w.config(fg="#FF4D4D")
                 self._blink_status()
             elif is_error:
                 self.lbl_status.config(fg="#FF4D4D")
-            elif is_success or _("thành công") in text.lower():
+                if dot_w is not None:
+                    dot_w.config(fg="#FF4D4D")
+            elif is_success or _("thành công") in text.lower() or _("sẵn sàng") in text.lower() or _("đang dùng máy chủ") in text.lower() or _("đang bị điều khiển") in text.lower():
                 self.lbl_status.config(fg="#2ECC71")  # Xanh lục (Emerald Green)
+                if dot_w is not None:
+                    dot_w.config(fg="#2ECC71")
             else:
                 self.lbl_status.config(fg="#8A8A9A")
+                if dot_w is not None:
+                    dot_w.config(fg="#F39C12")
         
         self.after(0, _do_update)
 
@@ -3447,8 +3482,8 @@ Comment=Remote Desktop P2P AutoStart
         if not getattr(self, 'running_server', True):
             return
             
-        # Check if service became active
-        if not getattr(self, 'is_headless', False) and not getattr(self, 'is_service_active', False):
+        # Check if service became active (skip in QuickSupport mode)
+        if not getattr(self, 'is_headless', False) and not getattr(self, 'is_service_active', False) and not getattr(self, 'is_quicksupport', False):
             # Nếu đang có client điều khiển qua GUI, KHÔNG ngắt kết nối giữa chừng!
             if getattr(self, 'active_clients', None):
                 return
@@ -3538,9 +3573,85 @@ Comment=Remote Desktop P2P AutoStart
 
     # ==================== LAN DISCOVERY (UDP Broadcast) ====================
 
+    def refresh_quicksupport_session_banner(self):
+        """Hiển thị/ẩn khung phiên hỗ trợ trực tiếp ngay trên cửa sổ Host / QuickSupport."""
+        frame = getattr(self, "_qs_session_frame", None)
+        lbl = getattr(self, "_qs_session_lbl", None)
+        if frame is None or lbl is None:
+            return
+        try:
+            clients = list((getattr(self, "active_clients", None) or {}).items())
+            if clients:
+                peers = []
+                for addr, cs in clients:
+                    comp = (cs or {}).get("computer_name") or ""
+                    cid = (cs or {}).get("client_id") or ""
+                    if comp and comp != _("Không rõ"):
+                        peers.append(comp)
+                    elif cid and cid != _("Không rõ"):
+                        peers.append(cid)
+                    else:
+                        peers.append(str(addr[0]))
+                peers_str = ", ".join(peers)
+                lbl.config(text=_("🟢 Đang được hỗ trợ bởi: {peers}").format(peers=peers_str))
+                if not frame.winfo_ismapped():
+                    frame.pack(fill=tk.X, expand=False, padx=18, pady=(0, 10))
+            else:
+                if frame.winfo_ismapped():
+                    frame.pack_forget()
+            if getattr(self, "is_host_only", False) and hasattr(self, "adjust_host_window_size"):
+                self.adjust_host_window_size()
+        except Exception as e:
+            print(f"[QuickSupport] refresh_quicksupport_session_banner error: {e}")
+
+    def disconnect_all_active_clients(self, rotate_password=False):
+        """Ngắt ngay toàn bộ kết nối điều khiển đang hoạt động (nút Kết thúc phiên trên QuickSupport)."""
+        try:
+            clients_snapshot = list((getattr(self, "active_clients", None) or {}).items())
+            shutdown_pkt = json.dumps({"type": "host_shutdown"}).encode("utf-8")
+            for _addr, cs in clients_snapshot:
+                if not isinstance(cs, dict):
+                    continue
+                cs["running"] = False
+                conn = cs.get("conn")
+                cpass = cs.get("pass") or socket_passwords.get(conn)
+                if conn:
+                    if cpass:
+                        try:
+                            send_msg(conn, shutdown_pkt, cpass)
+                        except Exception:
+                            pass
+                    try:
+                        force_close_socket(conn)
+                    except Exception:
+                        pass
+            try:
+                self.hide_host_connection_border()
+            except Exception:
+                pass
+            if rotate_password and hasattr(self, "refresh_password"):
+                self.refresh_password()
+            self.after(150, self.refresh_quicksupport_session_banner)
+        except Exception as e:
+            print(f"[QuickSupport] disconnect_all_active_clients error: {e}")
+
     def on_close_window(self):
-        # Lưu tọa độ hiện tại trước khi ẩn cửa sổ
+        # Lưu tọa độ hiện tại trước khi ẩn/đóng cửa sổ
         self.save_window_position()
+
+        # QuickSupport: bấm X là đóng thoát hoàn toàn (KHÔNG thu nhỏ xuống System Tray)
+        if getattr(self, "is_quicksupport", False):
+            if getattr(self, "active_clients", None):
+                confirm_exit = messagebox.askyesno(
+                    _("Kết thúc phiên hỗ trợ"),
+                    _("Đang có kỹ thuật viên kết nối hỗ trợ máy của bạn.\nBạn có muốn ngắt kết nối và đóng Easy QuickSupport không?"),
+                    parent=self,
+                )
+                if not confirm_exit:
+                    return
+                self.disconnect_all_active_clients(rotate_password=False)
+            self.destroy()
+            return
         
         # Host: luôn thu nhỏ xuống tray — service SYSTEM vẫn bắt màn hình đăng nhập.
         if getattr(self, "is_host_only", False):
@@ -3740,6 +3851,16 @@ Comment=Remote Desktop P2P AutoStart
                 pass
         self.save_window_position()
         self.running_server = False
+        if not getattr(self, "is_service_active", False):
+            try:
+                shutdown_bytes = json.dumps({"type": "host_shutdown"}).encode("utf-8")
+                for conn in list(socket_passwords.keys()):
+                    try:
+                        send_msg(conn, shutdown_bytes, socket_passwords[conn])
+                    except Exception:
+                        pass
+            except Exception:
+                pass
         try:
             if clipboard_sync_manager:
                 clipboard_sync_manager.clear_local_and_notify_peers()
@@ -3809,6 +3930,21 @@ if __name__ == '__main__':
 
     is_headless = ("--headless" in sys.argv) or ("--capture-worker" in sys.argv)
     is_clipboard_agent = "--clipboard-agent" in sys.argv
+
+    # Chế độ QuickSupport: yêu cầu quyền Administrator (UAC) ngay khi mở để điều khiển được mọi cửa sổ hệ thống
+    if sys.platform == "win32" and not is_headless and not is_clipboard_agent and is_quicksupport_mode():
+        if "--no-elevate" not in sys.argv:
+            try:
+                if not ctypes.windll.shell32.IsUserAnAdmin():
+                    is_comp = getattr(sys, "frozen", False) or ("__compiled__" in globals()) or hasattr(sys, "__compiled__")
+                    target_exe = get_outer_executable() if is_comp else sys.executable
+                    raw_args = sys.argv[1:] if is_comp else sys.argv
+                    quoted_args = " ".join(f'"{a}"' if (" " in a and not a.startswith('"')) else a for a in (list(raw_args) + ["--no-elevate"]))
+                    rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", target_exe, quoted_args, None, 1)
+                    if int(rc) > 32:
+                        sys.exit(0)
+            except Exception as elev_err:
+                print(f"[QuickSupport] UAC elevation skipped/failed: {elev_err}")
 
     if "--set-uac-desktop" in sys.argv:
         from utils.windows_uac import apply_remote_uac_desktop_policy
@@ -3999,7 +4135,9 @@ if __name__ == '__main__':
                         visible = False
                         try:
                             user32 = ctypes.windll.user32
-                            hwnd = user32.FindWindowW(None, "Easy Remote Desktop Host")
+                            hwnd = user32.FindWindowW(None, "Easy QuickSupport")
+                            if not hwnd:
+                                hwnd = user32.FindWindowW(None, "Easy Remote Desktop Host")
                             if not hwnd:
                                 hwnd = user32.FindWindowW(None, "Easy Remote Desktop")
                             if hwnd:
