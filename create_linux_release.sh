@@ -23,9 +23,10 @@ mkdir -p "$RELEASE_DIR"
 # Copy compiled binary and dependencies
 cp -r linux_deploy/dist/EasyRemoteDesktop/* "$RELEASE_DIR/"
 
-# Copy necessary assets (icon and languages)
+# Copy necessary assets (icon, languages, and disclaimer texts)
 cp app_icon.png "$RELEASE_DIR/"
 cp -r lang "$RELEASE_DIR/"
+cp disclaimer_*.txt "$RELEASE_DIR/" 2>/dev/null || true
 
 
 cp linux_service_loop.py "$RELEASE_DIR/"

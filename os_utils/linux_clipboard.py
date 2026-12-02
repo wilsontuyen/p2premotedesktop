@@ -1,4 +1,5 @@
 import threading
+import queue
 import time
 import sys
 import json
@@ -12,12 +13,37 @@ class ClipboardSyncManager:
         self.lock = threading.Lock()
         self.active_sockets = set()
         self.app = None
+        self.is_client = False
+        self.pygame_hwnd = None
+        self.last_lbutton_time = 0.0
+        self.last_rbutton_time = 0.0
+        self.incoming_transfers = {}
         self.last_text = ""
+        self._last_received_text = ""
         self.running = True
-        
+        self._pkt_queue = queue.Queue()
+
+        self._worker_thread = threading.Thread(target=self._packet_worker, daemon=True)
+        self._worker_thread.start()
+
         # Start a simple polling thread for text clipboard changes
         self.poll_thread = threading.Thread(target=self._poll_clipboard, daemon=True)
         self.poll_thread.start()
+
+    def _packet_worker(self):
+        while self.running:
+            try:
+                pkt = self._pkt_queue.get(timeout=1.0)
+            except queue.Empty:
+                continue
+            try:
+                self.handle_received_packet(pkt)
+            except Exception as e:
+                print(f"[LinuxClipboard] Worker error: {e}")
+
+    def enqueue_packet(self, packet):
+        if packet is not None:
+            self._pkt_queue.put(packet)
 
     def register_app(self, app):
         self.app = app
@@ -68,8 +94,22 @@ class ClipboardSyncManager:
                 try:
                     pyperclip.copy("")
                     self.last_text = ""
+                    self._last_received_text = ""
                 except Exception:
                     pass
+                return
+            if ptype == "clipboard_text":
+                text = packet.get("text")
+                if text is None and packet.get("data"):
+                    import base64
+                    text = base64.b64decode(packet.get("data", "")).decode("utf-8", errors="replace")
+                if text and text != self.last_text:
+                    self._last_received_text = text
+                    self.last_text = text
+                    try:
+                        pyperclip.copy(text)
+                    except Exception:
+                        pass
                 return
             if getattr(self, '_receive_cancelled', False) and ptype in ("file_start", "file_chunk", "file_end", "batch_end"):
                 return
@@ -139,14 +179,14 @@ class ClipboardSyncManager:
             time.sleep(1)
             
     def _send_text_to_remotes(self, text):
+        if text == getattr(self, "_last_received_text", None):
+            return
         from network.socket_utils import send_msg
         with self.lock:
             if not self.active_sockets:
                 return
             try:
-                import base64
-                encoded_text = base64.b64encode(text.encode('utf-8')).decode('utf-8')
-                pkt = json.dumps({"type": "clipboard_text", "data": encoded_text}).encode('utf-8')
+                pkt = json.dumps({"type": "clipboard_text", "text": text}).encode('utf-8')
                 for s in list(self.active_sockets):
                     try:
                         send_msg(s, pkt)

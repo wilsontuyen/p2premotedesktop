@@ -104,6 +104,8 @@ def _encode_switching_desktop():
 
 def _is_secure_capture_desktop():
     """Winlogon / UAC / sign-out — không phải Default hay màn riêng tư."""
+    if sys.platform != "win32":
+        return False
     try:
         name = (get_desktop_name() or "default").lower()
         return name not in ("default", "", "agprivacydesk")
@@ -695,6 +697,8 @@ def _bsdr_present():
 def _should_capture_logon_ui():
     """True khi màn hình người dùng thấy là logon / sign-out / khóa.
     UAC: DXGI Win11 trắng — dùng GDI riêng (grab_uac_dialog_bgr), không ghim Winlogon."""
+    if sys.platform != "win32":
+        return False
     if uac_consent_running():
         return False
     _ensure_host_wts_phase_listener()
@@ -3646,6 +3650,8 @@ class HostMixin:
                     locked_now = False
                 elif uac_consent_running():
                     locked_now = False
+                elif sys.platform != "win32":
+                    locked_now = bool(is_secure_desktop())
                 else:
                     locked_now = (
                         (get_input_desktop_name() or "default") not in ("default", "", "agprivacydesk")
@@ -4675,12 +4681,17 @@ class HostMixin:
                 chk_reason = f"Error: {ex}"
             
             try:
-                if uac_consent_running():
+                if sys.platform != "win32":
+                    is_locked = bool(is_secure_desktop())
+                elif uac_consent_running():
                     is_locked = False
                 else:
                     is_locked = (get_input_desktop_name() or "default") not in ("default", "", "agprivacydesk")
             except Exception:
-                is_locked = (get_desktop_name() or "default") not in ("default", "", "agprivacydesk")
+                is_locked = (
+                    ((get_desktop_name() or "default") not in ("default", "", "agprivacydesk"))
+                    if sys.platform == "win32" else False
+                )
             
             try:
                 with open(get_log_filepath("domain_debug.log"), "a", encoding="utf-8-sig") as df:
