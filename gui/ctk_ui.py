@@ -248,6 +248,22 @@ if CTK_AVAILABLE:
             kw.pop("relief", None)
             if "fg_color" not in kw:
                 kw["fg_color"] = "transparent"
+            if sys.platform != "win32":
+                f_obj = kw.get("font")
+                f_sz = 13
+                try:
+                    if hasattr(f_obj, "cget"):
+                        f_sz = abs(int(f_obj.cget("size")))
+                    elif isinstance(f_obj, (tuple, list)) and len(f_obj) >= 2:
+                        f_sz = abs(int(f_obj[1]))
+                except Exception:
+                    pass
+                kw.setdefault("pady", 2 if f_sz <= 12 else 5)
+                if "height" in kw:
+                    try:
+                        kw["height"] = int(kw["height"]) + (3 if f_sz <= 12 else 6)
+                    except Exception:
+                        pass
             super().__init__(master, **kw)
 
         def configure(self, require_redraw=False, **kw):
@@ -348,6 +364,8 @@ if CTK_AVAILABLE:
                 self._canvas._kb_owner = self
                 if getattr(self, "_text_label", None) is not None:
                     self._text_label._kb_owner = self
+                    if sys.platform != "win32":
+                        self._text_label.configure(pady=4)
             except Exception:
                 pass
             self._is_kb_focusable = True
@@ -452,6 +470,8 @@ if CTK_AVAILABLE:
                 self._canvas._kb_owner = self
                 if getattr(self, "_text_label", None) is not None:
                     self._text_label._kb_owner = self
+                    if sys.platform != "win32":
+                        self._text_label.configure(pady=4)
             except Exception:
                 pass
             self._is_kb_focusable = True
@@ -766,7 +786,7 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
 
     # ======== LEFT: CHO PHÉP ĐIỀU KHIỂN ========
     CLabel(left, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color=accent,
-           height=28).pack(pady=(10, 4))
+           height=32, pady=6).pack(pady=(14, 4))
 
     caption(left, _("Mã ID của bạn:"))
     id_row = value_row(left)
@@ -797,7 +817,7 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
 
     # ======== RIGHT: ĐIỀU KHIỂN ĐỐI TÁC ========
     CLabel(right, text=_("ĐIỀU KHIỂN ĐỐI TÁC"), font=F(15, "bold"), text_color=accent,
-           height=28).pack(pady=(10, 4))
+           height=32, pady=6).pack(pady=(14, 4))
 
     def entry(parent, var, show=None):
         e, inner = make_ctk_entry(parent, app=self, textvariable=var, height=40, show=show,
@@ -916,7 +936,7 @@ def build_host_window_ctk(self, E, app_font):
     panel.pack(fill=tk.X, expand=False, padx=18, pady=(0, 10))
 
     CLabel(panel, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color=accent,
-           height=24).pack(fill=tk.X, pady=(12, 6))
+           height=32, pady=6).pack(fill=tk.X, pady=(14, 6))
 
     def caption(text):
         CLabel(panel, text=text, font=F(12), text_color=txt_gray,
