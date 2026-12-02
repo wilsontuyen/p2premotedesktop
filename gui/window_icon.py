@@ -5,10 +5,93 @@ import tkinter as tk
 from core.config import app_dir
 
 _patched = False
+_imagetk_patched = False
 _orig_toplevel_init = None
 _orig_tk_init = None
 _cached_hicons = {}
 _cached_photo_icons = {}
+
+
+def install_safe_imagetk():
+    """Bọc PIL.ImageTk.PhotoImage để tự động fallback sang tk.PhotoImage(data=PNG) gốc của Tk 8.6+
+    khi môi trường đóng gói Linux/PyInstaller thiếu PIL._tkinter_finder hoặc PyImagingPhoto."""
+    global _imagetk_patched
+    if _imagetk_patched:
+        return
+    try:
+        from PIL import ImageTk
+    except Exception:
+        return
+    _imagetk_patched = True
+    orig_cls = ImageTk.PhotoImage
+    if getattr(orig_cls, "_is_erd_safe_photo", False):
+        return
+
+    state = {"force_png": False}
+
+    class SafePhotoImage:
+        _is_erd_safe_photo = True
+
+        def __init__(self, image=None, size=None, **kw):
+            self._impl = None
+            self._size = size or (getattr(image, "size", None) or (0, 0))
+            if not state["force_png"]:
+                try:
+                    self._impl = orig_cls(image=image, size=size, **kw)
+                    self.tk = self._impl.tk
+                    return
+                except Exception:
+                    state["force_png"] = True
+            import io
+            import base64
+            tk_kw = dict(kw)
+            if image is not None and hasattr(image, "save"):
+                buf = io.BytesIO()
+                image.save(buf, format="PNG")
+                tk_kw["data"] = base64.b64encode(buf.getvalue())
+                self._size = image.size
+            self._impl = tk.PhotoImage(**tk_kw)
+            self.tk = self._impl.tk
+
+        def __str__(self):
+            return str(self._impl)
+
+        def width(self):
+            try:
+                return self._impl.width()
+            except Exception:
+                return self._size[0]
+
+        def height(self):
+            try:
+                return self._impl.height()
+            except Exception:
+                return self._size[1]
+
+        def paste(self, im):
+            if not state["force_png"] and hasattr(self._impl, "paste"):
+                try:
+                    self._impl.paste(im)
+                    self._size = im.size
+                    return
+                except Exception:
+                    state["force_png"] = True
+            import io
+            import base64
+            buf = io.BytesIO()
+            im.save(buf, format="PNG")
+            self._impl.configure(data=base64.b64encode(buf.getvalue()))
+            self._size = im.size
+
+    ImageTk.PhotoImage = SafePhotoImage
+    try:
+        import customtkinter.windows.widgets.image.ctk_image as _ci
+        _ci.ImageTk = ImageTk
+    except Exception:
+        pass
+
+
+install_safe_imagetk()
 
 
 def _get_shared_hicon(icon_path):

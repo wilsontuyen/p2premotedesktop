@@ -9,6 +9,11 @@ import sys
 import tkinter as tk
 
 from core.i18n import _
+try:
+    from gui.window_icon import install_safe_imagetk
+    install_safe_imagetk()
+except Exception:
+    pass
 
 try:
     if os.environ.get("ERD_LEGACY_UI") == "1":
@@ -318,14 +323,26 @@ if CTK_AVAILABLE:
             self._normal_bc = kw.get("border_color", None)
             if "text_color_disabled" not in kw:
                 kw["text_color_disabled"] = "#9CA3AF"
+            orig_text = kw.get("text", "")
+            had_auto_ic = False
             if "image" not in kw and "text" in kw:
-                new_txt, auto_ic = _extract_linux_button_icon(kw.get("text"), kw.get("text_color", "#FFFFFF"))
+                new_txt, auto_ic = _extract_linux_button_icon(orig_text, kw.get("text_color", "#FFFFFF"))
                 if auto_ic is not None:
                     kw["text"] = new_txt
                     kw["image"] = auto_ic
+                    had_auto_ic = True
                     if new_txt:
                         kw.setdefault("compound", "left")
-            super().__init__(master, **kw)
+            try:
+                super().__init__(master, **kw)
+            except Exception:
+                if had_auto_ic:
+                    kw.pop("image", None)
+                    kw.pop("compound", None)
+                    kw["text"] = orig_text
+                    super().__init__(master, **kw)
+                else:
+                    raise
             try:
                 self._canvas.configure(takefocus=1, highlightthickness=0)
                 self._canvas._kb_owner = self

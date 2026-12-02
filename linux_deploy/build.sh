@@ -6,13 +6,33 @@ pip install -r ../requirements.txt
 # Create a modified spec for Linux
 cat << 'EOF' > app_linux.spec
 # -*- mode: python ; coding: utf-8 -*-
+from PyInstaller.utils.hooks import collect_all, collect_submodules
+
+ctk_datas, ctk_binaries, ctk_hiddenimports = [], [], []
+try:
+    ctk_datas, ctk_binaries, ctk_hiddenimports = collect_all('customtkinter')
+except Exception:
+    pass
+
+pil_hiddenimports = []
+try:
+    pil_hiddenimports = collect_submodules('PIL')
+except Exception:
+    pass
 
 a = Analysis(
     ['../app.py'],
-    pathex=[],
-    binaries=[],
-    datas=[],
-    hiddenimports=['cv2', 'numpy', 'pygame', 'pynput', 'pyperclip'],
+    pathex=['..'],
+    binaries=ctk_binaries,
+    datas=ctk_datas,
+    hiddenimports=[
+        'cv2', 'numpy', 'pygame', 'pynput', 'pyperclip', 'psutil',
+        'PIL', 'PIL.Image', 'PIL.ImageDraw', 'PIL.ImageTk', 'PIL._tkinter_finder', 'PIL._imagingtk',
+        'customtkinter', 'gui.ctk_ui', 'gui.linux_ui', 'gui.host_ui',
+        'os_utils.system', 'os_utils.linux_system',
+        'os_utils.ui', 'os_utils.linux_ui',
+        'os_utils.linux_input', 'os_utils.linux_clipboard',
+    ] + ctk_hiddenimports + pil_hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
