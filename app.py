@@ -1018,7 +1018,25 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
             
             # Hiển thị lại cửa sổ chính sau khi UI đã được khởi tạo xong
             if not self.is_headless:
+                # Dựng xong layout/vẽ toàn bộ widget khi cửa sổ còn ẩn → không còn nháy nền đen lúc mở app.
+                try:
+                    self.update_idletasks()
+                except Exception:
+                    pass
+                _target_alpha = 0.88 if getattr(self, "_last_applied_theme", "") == "crystal" else None
+                if _target_alpha is not None:
+                    # Giao diện Pha lê (cửa sổ layered trong suốt): giữ alpha=0 cho tới khi vẽ xong rồi mới hiện.
+                    try:
+                        self.attributes("-alpha", 0.0)
+                    except Exception:
+                        _target_alpha = None
                 self.deiconify()
+                if _target_alpha is not None:
+                    try:
+                        self.update()
+                        self.attributes("-alpha", _target_alpha)
+                    except Exception:
+                        pass
                 self.apply_anti_white_box_styles()
                 self.force_repaint()
                 self.after(250, self.maybe_show_disclaimer)
@@ -1533,7 +1551,7 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
             min_h = int(280 + 128 * scale)
         else:
             min_w = int(680 * scale)
-            min_h = int(445 * scale) # Chiều cao vừa khít, không để lại khoảng trống thừa
+            min_h = int(470 * scale) # Chiều cao vừa khít, không để lại khoảng trống thừa
         default_geometry = f"{min_w}x{min_h}"
         self.minsize(min_w, min_h)
         if os.path.exists(self.config_file):
@@ -2052,34 +2070,30 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
 
 
     def open_set_zalo_phone_dialog(self):
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_entry, make_ctk_button, center_toplevel_96dpi
         dialog = tk.Toplevel(self)
+        dialog.withdraw()
         dialog.title(_("Cài Zalo / Điện thoại"))
         dialog.resizable(False, False)
         dialog.configure(bg=self.bg_color)
         dialog.transient(self)
         dialog.grab_set()
 
-        # Center dialog
-        dialog.update_idletasks()
-        w = 340
-        h = 220
-        x = self.winfo_x() + (self.winfo_width() - w) // 2
-        y = self.winfo_y() + (self.winfo_height() - h) // 2
-        dialog.geometry(f"{w}x{h}+{x}+{y}")
+        card = make_ctk_card(dialog, app=self, corner_radius=14)
+        card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
-        lbl_title = tk.Label(dialog, text=_("CÀI ĐẶT ZALO / ĐIỆN THOẠI"), font=(APP_FONT_NAME, 10, "bold"), fg=self.btn_color, bg=self.bg_color)
-        lbl_title.pack(pady=(15, 10))
+        make_ctk_label(card, text=_("CÀI ĐẶT ZALO / ĐIỆN THOẠI"), app=self, fg=self.btn_color,
+                       font_size=15, bold=True).pack(pady=(14, 6))
 
         desc_text = _("Nhập số điện thoại hoặc liên kết Zalo của bạn. Client điều khiển máy bạn có thể click Help -> Zalo để trực tiếp nhắn tin cho bạn.")
-        lbl_desc = tk.Label(dialog, text=desc_text, font=(APP_FONT_NAME, 8, "italic"), fg=self.text_gray, bg=self.bg_color, justify=tk.CENTER, wraplength=320)
-        lbl_desc.pack(pady=(0, 10))
+        make_ctk_label(card, text=desc_text, app=self, fg=self.text_gray, font_size=12, italic=True,
+                       justify=tk.CENTER, wraplength=310).pack(pady=(0, 10), padx=16)
 
-        entry_frame = tk.Frame(dialog, bg=self.bg_color)
-        entry_frame.pack(fill=tk.X, padx=30)
+        entry_box, entry_val = make_ctk_entry(card, app=self, height=38, font_size=14)
+        entry_box.pack(fill=tk.X, padx=20, pady=(0, 14))
+        if hasattr(self, "make_context_menu"):
+            self.make_context_menu(entry_val)
 
-        entry_val = tk.Entry(entry_frame, font=(APP_FONT_NAME, 10), fg=self.entry_fg, bg=self.entry_bg, relief=tk.FLAT, bd=3, insertbackground=self.text_white)
-        entry_val.pack(fill=tk.X, pady=(0, 15))
-        
         current_val = self.load_zalo_phone_from_xml()
         if current_val:
             entry_val.insert(0, current_val)
@@ -2091,23 +2105,18 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
             self.show_custom_info(_("Thành công"), _("Đã lưu thông tin liên hệ Zalo / Điện thoại thành công!"), parent=dialog)
             dialog.destroy()
 
-        # Buttons
-        btn_frame = tk.Frame(dialog, bg=self.bg_color)
-        btn_frame.pack(fill=tk.X, padx=30, pady=5)
+        btn_frame = make_ctk_card(card, app=self, fg_color="transparent", corner_radius=0)
+        btn_frame.pack(fill=tk.X, padx=20, pady=(0, 14))
 
-        btn_save = tk.Button(
-            btn_frame, text=_("Lưu lại"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.text_white, bg=self.btn_color, activebackground=self.btn_hover,
-            relief=tk.FLAT, bd=0, pady=5, cursor="hand2", command=save_val
-        )
+        btn_save = make_ctk_button(btn_frame, _("Lưu lại"), save_val, app=self, height=34)
         btn_save.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
 
-        btn_cancel = tk.Button(
-            btn_frame, text=_("Hủy bỏ"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.btn_cancel_fg, bg=self.btn_cancel_bg, activebackground="#2A2A35",
-            relief=tk.FLAT, bd=0, pady=5, cursor="hand2", command=dialog.destroy
-        )
+        btn_cancel = make_ctk_button(btn_frame, _("Hủy bỏ"), dialog.destroy, app=self,
+                                     fg=self.btn_cancel_bg, hover="#4B5563", text_color=self.btn_cancel_fg, height=34)
         btn_cancel.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(4, 0))
+
+        center_toplevel_96dpi(dialog, self, 370, 235)
+        dialog.deiconify()
 
         setup_dialog_keyboard(
             dialog,
@@ -2121,48 +2130,46 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
 
 
     def show_server_settings_dialog(self):
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_entry, make_ctk_button, center_toplevel_96dpi
         dialog = tk.Toplevel(self)
+        dialog.withdraw()
         dialog.title(_("Cài đặt Máy chủ (Signaling Server)"))
         dialog.resizable(False, False)
         dialog.configure(bg=self.bg_color)
         dialog.transient(self)
         dialog.grab_set()
 
-        dialog.update_idletasks()
-        w = 360
-        h = 320
-        x = self.winfo_x() + (self.winfo_width() - w) // 2
-        y = self.winfo_y() + (self.winfo_height() - h) // 2
-        dialog.geometry(f"{w}x{h}+{x}+{y}")
+        card = make_ctk_card(dialog, app=self, corner_radius=14)
+        card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
-        lbl_title = tk.Label(dialog, text=_("CẤU HÌNH MÁY CHỦ SIGNALING"), font=(APP_FONT_NAME, 10, "bold"), fg=self.btn_color, bg=self.bg_color)
-        lbl_title.pack(pady=(15, 10))
+        make_ctk_label(card, text=_("CẤU HÌNH MÁY CHỦ SIGNALING"), app=self, fg=self.btn_color,
+                       font_size=15, bold=True).pack(pady=(14, 6))
 
         desc_text = _("Nhập danh sách tên miền hoặc IP máy chủ (Cách nhau bằng dấu phẩy để dự phòng)")
-        lbl_desc = tk.Label(dialog, text=desc_text, font=(APP_FONT_NAME, 8, "italic"), fg=self.text_gray, bg=self.bg_color, justify=tk.CENTER, wraplength=350)
-        lbl_desc.pack(pady=(0, 10))
+        make_ctk_label(card, text=desc_text, app=self, fg=self.text_gray, font_size=12, italic=True,
+                       justify=tk.CENTER, wraplength=340).pack(pady=(0, 10), padx=16)
 
-        form_frame = tk.Frame(dialog, bg=self.bg_color)
-        form_frame.pack(fill=tk.BOTH, expand=True, padx=30)
+        form_frame = make_ctk_card(card, app=self, fg_color="transparent", corner_radius=0)
+        form_frame.pack(fill=tk.BOTH, expand=True, padx=20)
 
-        lbl_hosts = tk.Label(form_frame, text=_("Danh sách Máy chủ:"), font=(APP_FONT_NAME, 9), fg=self.text_gray, bg=self.bg_color)
-        lbl_hosts.pack(anchor=tk.W)
-        
-        entry_hosts = tk.Entry(form_frame, font=(APP_FONT_NAME, 10), fg=self.entry_fg, bg=self.entry_bg, relief=tk.FLAT, bd=3, insertbackground=self.text_white)
-        entry_hosts.pack(fill=tk.X, pady=(3, 10))
-        
-        lbl_port = tk.Label(form_frame, text=_("Cổng kết nối (Port):"), font=(APP_FONT_NAME, 9), fg=self.text_gray, bg=self.bg_color)
-        lbl_port.pack(anchor=tk.W)
-        
-        entry_port = tk.Entry(form_frame, font=(APP_FONT_NAME, 10), fg=self.entry_fg, bg=self.entry_bg, relief=tk.FLAT, bd=3, insertbackground=self.text_white)
-        entry_port.pack(fill=tk.X, pady=(3, 15))
+        make_ctk_label(form_frame, text=_("Danh sách Máy chủ:"), app=self, fg=self.text_gray,
+                       font_size=12, anchor="w").pack(anchor=tk.W)
+        hosts_box, entry_hosts = make_ctk_entry(form_frame, app=self, height=36, font_size=13)
+        hosts_box.pack(fill=tk.X, pady=(3, 10))
 
+        make_ctk_label(form_frame, text=_("Cổng kết nối (Port):"), app=self, fg=self.text_gray,
+                       font_size=12, anchor="w").pack(anchor=tk.W)
+        port_box, entry_port = make_ctk_entry(form_frame, app=self, height=36, font_size=13)
+        port_box.pack(fill=tk.X, pady=(3, 12))
+
+        if hasattr(self, "make_context_menu"):
+            self.make_context_menu(entry_hosts)
+            self.make_context_menu(entry_port)
 
         import core.config as _sig_cfg
         current_hosts = ", ".join(_sig_cfg.SIGNALING_SERVER_HOSTS)
         entry_hosts.insert(0, current_hosts)
         entry_port.insert(0, str(_sig_cfg.SIGNALING_SERVER_PORT))
-        
         entry_hosts.focus()
 
         def save_config():
@@ -2229,22 +2236,18 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
             except Exception as e:
                 self.show_custom_error(_("Lỗi"), _("Không thể lưu file server.ini: ") + str(e), parent=dialog)
 
-        btn_frame = tk.Frame(dialog, bg=self.bg_color)
-        btn_frame.pack(fill=tk.X, padx=30, pady=10)
+        btn_frame = make_ctk_card(card, app=self, fg_color="transparent", corner_radius=0)
+        btn_frame.pack(fill=tk.X, padx=20, pady=(2, 14))
         
-        btn_save = tk.Button(
-            btn_frame, text=_("Lưu lại"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.text_white, bg=self.btn_color, activebackground=self.btn_hover,
-            relief=tk.FLAT, bd=0, pady=5, cursor="hand2", command=save_config
-        )
+        btn_save = make_ctk_button(btn_frame, _("Lưu lại"), save_config, app=self, height=34)
         btn_save.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
         
-        btn_cancel = tk.Button(
-            btn_frame, text=_("Hủy bỏ"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.btn_cancel_fg, bg=self.btn_cancel_bg, activebackground="#2A2A35",
-            relief=tk.FLAT, bd=0, pady=5, cursor="hand2", command=dialog.destroy
-        )
+        btn_cancel = make_ctk_button(btn_frame, _("Hủy bỏ"), dialog.destroy, app=self,
+                                     fg=self.btn_cancel_bg, hover="#4B5563", text_color=self.btn_cancel_fg, height=34)
         btn_cancel.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(4, 0))
+
+        center_toplevel_96dpi(dialog, self, 390, 325)
+        dialog.deiconify()
 
         setup_dialog_keyboard(
             dialog,
@@ -2266,36 +2269,30 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
 
 
     def open_set_fixed_password_dialog(self):
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_entry, make_ctk_button, make_ctk_checkbox, center_toplevel_96dpi
         dialog = tk.Toplevel(self)
+        dialog.withdraw()
         dialog.title(_("Mật khẩu cố định"))
         dialog.resizable(False, False)
         dialog.configure(bg=self.bg_color)
         dialog.transient(self)
         dialog.grab_set()
 
-        # Center dialog
-        dialog.update_idletasks()
-        w = 340
-        h = 240
-        x = self.winfo_x() + (self.winfo_width() - w) // 2
-        y = self.winfo_y() + (self.winfo_height() - h) // 2
-        dialog.geometry(f"{w}x{h}+{x}+{y}")
+        card = make_ctk_card(dialog, app=self, corner_radius=14)
+        card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
-        lbl_title = tk.Label(dialog, text=_("CÀI ĐẶT MẬT KHẨU CỐ ĐỊNH"), font=(APP_FONT_NAME, 10, "bold"), fg=self.btn_color, bg=self.bg_color)
-        lbl_title.pack(pady=(15, 10))
+        make_ctk_label(card, text=_("CÀI ĐẶT MẬT KHẨU CỐ ĐỊNH"), app=self, fg=self.btn_color,
+                       font_size=15, bold=True).pack(pady=(14, 6))
 
         desc_text = _("Đặt mật khẩu cố định giúp đối tác kết nối vào máy của bạn mà không cần hỏi mật khẩu ngẫu nhiên. (Để trống để tắt tính năng này)")
-        lbl_desc = tk.Label(dialog, text=desc_text, font=(APP_FONT_NAME, 8, "italic"), fg=self.text_gray, bg=self.bg_color, justify=tk.CENTER, wraplength=350)
-        lbl_desc.pack(pady=(0, 10))
-
-        # Entry and show password check
-        entry_frame = tk.Frame(dialog, bg=self.bg_color)
-        entry_frame.pack(fill=tk.X, padx=30)
+        make_ctk_label(card, text=desc_text, app=self, fg=self.text_gray, font_size=12, italic=True,
+                       justify=tk.CENTER, wraplength=330).pack(pady=(0, 10), padx=16)
 
         show_pass = tk.BooleanVar(value=False)
-        
-        entry_pass = tk.Entry(entry_frame, font=(APP_FONT_NAME, 10), fg=self.entry_fg, bg=self.entry_bg, relief=tk.FLAT, bd=3, show="*", insertbackground=self.text_white)
-        entry_pass.pack(fill=tk.X, pady=(0, 5))
+        pass_box, entry_pass = make_ctk_entry(card, app=self, height=38, show="*", font_size=14)
+        pass_box.pack(fill=tk.X, padx=20, pady=(0, 8))
+        if hasattr(self, "make_context_menu"):
+            self.make_context_menu(entry_pass, replace_on_paste=True)
         if self.fixed_password:
             entry_pass.insert(0, self.fixed_password)
 
@@ -2305,14 +2302,9 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
             else:
                 entry_pass.config(show="*")
 
-        chk_show = tk.Checkbutton(
-            dialog, text=_("Hiển thị mật khẩu"), font=(APP_FONT_NAME, 8),
-            variable=show_pass, onvalue=True, offvalue=False,
-            command=toggle_password, bg=self.bg_color, fg=self.text_gray,
-            activebackground=self.bg_color, activeforeground=self.text_white,
-            selectcolor=self.bg_color, bd=0, highlightthickness=0
-        )
-        chk_show.pack(pady=(0, 15))
+        chk_show = make_ctk_checkbox(card, text=_("Hiển thị mật khẩu"), variable=show_pass,
+                                     command=toggle_password, app=self, font_size=12)
+        chk_show.pack(anchor=tk.W, padx=22, pady=(0, 14))
 
         def save_password():
             new_pass = entry_pass.get().strip()
@@ -2325,23 +2317,18 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
                 self.show_custom_info(_("Thành công"), _("Đã tắt mật khẩu cố định thành công!"), parent=dialog)
             dialog.destroy()
 
-        # Buttons
-        btn_frame = tk.Frame(dialog, bg=self.bg_color)
-        btn_frame.pack(fill=tk.X, padx=30, pady=(5, 10))
+        btn_frame = make_ctk_card(card, app=self, fg_color="transparent", corner_radius=0)
+        btn_frame.pack(fill=tk.X, padx=20, pady=(0, 14))
 
-        btn_save = tk.Button(
-            btn_frame, text=_("Lưu lại"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.text_white, bg=self.btn_color, activebackground=self.btn_hover,
-            relief=tk.FLAT, bd=0, pady=5, cursor="hand2", command=save_password
-        )
+        btn_save = make_ctk_button(btn_frame, _("Lưu lại"), save_password, app=self, height=34)
         btn_save.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
 
-        btn_cancel = tk.Button(
-            btn_frame, text=_("Hủy bỏ"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.btn_cancel_fg, bg=self.btn_cancel_bg, activebackground="#2A2A35",
-            relief=tk.FLAT, bd=0, pady=5, cursor="hand2", command=dialog.destroy
-        )
+        btn_cancel = make_ctk_button(btn_frame, _("Hủy bỏ"), dialog.destroy, app=self,
+                                     fg=self.btn_cancel_bg, hover="#4B5563", text_color=self.btn_cancel_fg, height=34)
         btn_cancel.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(4, 0))
+
+        center_toplevel_96dpi(dialog, self, 380, 265)
+        dialog.deiconify()
 
         setup_dialog_keyboard(
             dialog,
@@ -2509,45 +2496,41 @@ Comment=Remote Desktop P2P AutoStart
             phone_val = self.active_viewers[0]["zalo_phone"]
             comp_name = self.active_viewers[0]["computer_name"]
         elif len(self.active_viewers) > 1:
-            # Multiple active sessions
+            from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, center_toplevel_96dpi
             dialog = tk.Toplevel(self)
+            dialog.withdraw()
             dialog.title(_("Liên hệ Zalo"))
             dialog.resizable(False, False)
             dialog.configure(bg=self.bg_color)
             dialog.transient(self)
             dialog.grab_set()
-            
-            # Center dialog
-            dialog.update_idletasks()
-            w = 340
-            h = 80 + len(self.active_viewers) * 45
-            x = self.winfo_x() + (self.winfo_width() - w) // 2
-            y = self.winfo_y() + (self.winfo_height() - h) // 2
-            dialog.geometry(f"{w}x{h}+{x}+{y}")
-            
-            lbl_title = tk.Label(dialog, text=_("CHỌN ĐỐI TÁC ĐỂ LIÊN HỆ ZALO"), font=(APP_FONT_NAME, 10, "bold"), fg=self.btn_color, bg=self.bg_color)
-            lbl_title.pack(pady=(12, 10))
-            
+
+            card = make_ctk_card(dialog, app=self, corner_radius=14)
+            card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
+
+            make_ctk_label(card, text=_("CHỌN ĐỐI TÁC ĐỂ LIÊN HỆ ZALO"), app=self, fg=self.btn_color,
+                           font_size=14, bold=True).pack(pady=(12, 10), padx=14)
+
             zalo_btns = []
             for v in self.active_viewers:
                 c_name = v["computer_name"] or _("Không rõ")
                 p_val = v["zalo_phone"]
                 display_text = f"{c_name} ({p_val if p_val else _('Không có số')})"
-                
+
                 def contact(val=p_val, name=c_name):
                     dialog.destroy()
                     if val:
                         webbrowser.open(f"https://zalo.me/{val}")
                     else:
                         self.show_zalo_error_popup(name)
-                        
-                btn = tk.Button(
-                    dialog, text=display_text, font=(APP_FONT_NAME, 9),
-                    fg=self.text_white, bg=self.card_color, activebackground=self.entry_bg,
-                    relief=tk.FLAT, bd=0, pady=5, cursor="hand2", command=contact
-                )
-                btn.pack(fill=tk.X, padx=30, pady=4)
+
+                btn = make_ctk_button(card, display_text, contact, app=self, fg=self.entry_bg,
+                                      hover=self.btn_hover, text_color=self.text_white, height=34, bold=False)
+                btn.pack(fill=tk.X, padx=20, pady=4)
                 zalo_btns.append(btn)
+
+            center_toplevel_96dpi(dialog, self, 360, 95 + len(self.active_viewers) * 44)
+            dialog.deiconify()
             setup_dialog_keyboard(
                 dialog,
                 on_enter=lambda: zalo_btns[0].invoke() if zalo_btns else dialog.destroy(),
@@ -2569,37 +2552,34 @@ Comment=Remote Desktop P2P AutoStart
 
 
     def show_zalo_error_popup(self, comp_name=""):
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, center_toplevel_96dpi
         dialog = tk.Toplevel(self)
+        dialog.withdraw()
         dialog.title(_("Liên hệ Zalo"))
         dialog.resizable(False, False)
         dialog.configure(bg=self.bg_color)
         dialog.transient(self)
         dialog.grab_set()
 
-        # Center dialog
-        dialog.update_idletasks()
-        w = 340
-        h = 160
-        x = self.winfo_x() + (self.winfo_width() - w) // 2
-        y = self.winfo_y() + (self.winfo_height() - h) // 2
-        dialog.geometry(f"{w}x{h}+{x}+{y}")
+        card = make_ctk_card(dialog, app=self, corner_radius=14)
+        card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
         title_text = _("LIÊN HỆ ZALO")
         if comp_name:
             title_text = _("ZALO:") + f" {comp_name.upper()}"
-            
-        lbl_title = tk.Label(dialog, text=title_text, font=(APP_FONT_NAME, 10, "bold"), fg=self.btn_color, bg=self.bg_color)
-        lbl_title.pack(pady=(15, 10))
 
-        lbl_phone = tk.Label(dialog, text=_("Chưa có liên lạc"), font=(APP_FONT_NAME, 16, "bold"), fg="#2ECC71", bg=self.entry_bg, bd=0, height=1, width=20)
-        lbl_phone.pack(pady=(5, 15))
+        make_ctk_label(card, text=title_text, app=self, fg=self.btn_color, font_size=14, bold=True).pack(pady=(14, 8))
 
-        btn_ok = tk.Button(
-            dialog, text=_("Đóng"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.text_white, bg=self.btn_color, activebackground=self.btn_hover,
-            relief=tk.FLAT, bd=0, width=12, pady=5, cursor="hand2", command=dialog.destroy
-        )
-        btn_ok.pack()
+        val_box = make_ctk_card(card, app=self, fg_color=self.entry_bg, corner_radius=10, height=40)
+        val_box.pack(fill=tk.X, padx=24, pady=(0, 14))
+        make_ctk_label(val_box, text=_("Chưa có liên lạc"), app=self, fg="#2ECC71", bg_fallback=self.entry_bg,
+                       font_size=18, bold=True).pack(pady=6)
+
+        btn_ok = make_ctk_button(card, _("Đóng"), dialog.destroy, app=self, width=120, height=34)
+        btn_ok.pack(pady=(0, 14))
+
+        center_toplevel_96dpi(dialog, self, 350, 185)
+        dialog.deiconify()
         setup_dialog_keyboard(
             dialog,
             on_enter=dialog.destroy,
@@ -2612,7 +2592,6 @@ Comment=Remote Desktop P2P AutoStart
 
 
     def open_phone_dialog(self):
-        # Get phone number
         from core.network_manager import _is_process_alive
         self.active_viewers = [v for v in self.active_viewers if _is_process_alive(v.get("process"))]
         
@@ -2623,42 +2602,38 @@ Comment=Remote Desktop P2P AutoStart
             phone_val = self.active_viewers[0]["zalo_phone"]
             comp_name = self.active_viewers[0]["computer_name"]
         elif len(self.active_viewers) > 1:
-            # Let them select which computer's phone number to view
+            from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, center_toplevel_96dpi
             dialog = tk.Toplevel(self)
+            dialog.withdraw()
             dialog.title(_("Chọn đối tác"))
             dialog.resizable(False, False)
             dialog.configure(bg=self.bg_color)
             dialog.transient(self)
             dialog.grab_set()
-            
-            # Center dialog
-            dialog.update_idletasks()
-            w = 340
-            h = 80 + len(self.active_viewers) * 45
-            x = self.winfo_x() + (self.winfo_width() - w) // 2
-            y = self.winfo_y() + (self.winfo_height() - h) // 2
-            dialog.geometry(f"{w}x{h}+{x}+{y}")
-            
-            lbl_title = tk.Label(dialog, text=_("CHỌN ĐỐI TÁC XEM ĐIỆN THOẠI"), font=(APP_FONT_NAME, 10, "bold"), fg=self.btn_color, bg=self.bg_color)
-            lbl_title.pack(pady=(12, 10))
-            
+
+            card = make_ctk_card(dialog, app=self, corner_radius=14)
+            card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
+
+            make_ctk_label(card, text=_("CHỌN ĐỐI TÁC XEM ĐIỆN THOẠI"), app=self, fg=self.btn_color,
+                           font_size=14, bold=True).pack(pady=(12, 10), padx=14)
+
             phone_btns = []
             for v in self.active_viewers:
                 c_name = v["computer_name"] or _("Không rõ")
                 p_val = v["zalo_phone"]
                 display_text = f"{c_name} ({p_val if p_val else _('Không có số')})"
-                
+
                 def show_phone(val=p_val, name=c_name):
                     dialog.destroy()
                     self.show_phone_number_popup(val, name)
-                    
-                btn = tk.Button(
-                    dialog, text=display_text, font=(APP_FONT_NAME, 9),
-                    fg=self.text_white, bg=self.card_color, activebackground=self.entry_bg,
-                    relief=tk.FLAT, bd=0, pady=5, cursor="hand2", command=show_phone
-                )
-                btn.pack(fill=tk.X, padx=30, pady=4)
+
+                btn = make_ctk_button(card, display_text, show_phone, app=self, fg=self.entry_bg,
+                                      hover=self.btn_hover, text_color=self.text_white, height=34, bold=False)
+                btn.pack(fill=tk.X, padx=20, pady=4)
                 phone_btns.append(btn)
+
+            center_toplevel_96dpi(dialog, self, 360, 95 + len(self.active_viewers) * 44)
+            dialog.deiconify()
             setup_dialog_keyboard(
                 dialog,
                 on_enter=lambda: phone_btns[0].invoke() if phone_btns else dialog.destroy(),
@@ -2677,38 +2652,35 @@ Comment=Remote Desktop P2P AutoStart
 
 
     def show_phone_number_popup(self, phone_val, comp_name=""):
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, center_toplevel_96dpi
         dialog = tk.Toplevel(self)
+        dialog.withdraw()
         dialog.title(_("Điện thoại liên hệ"))
         dialog.resizable(False, False)
         dialog.configure(bg=self.bg_color)
         dialog.transient(self)
         dialog.grab_set()
 
-        # Center dialog
-        dialog.update_idletasks()
-        w = 340
-        h = 160
-        x = self.winfo_x() + (self.winfo_width() - w) // 2
-        y = self.winfo_y() + (self.winfo_height() - h) // 2
-        dialog.geometry(f"{w}x{h}+{x}+{y}")
+        card = make_ctk_card(dialog, app=self, corner_radius=14)
+        card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
         title_text = _("SỐ ĐIỆN THOẠI LIÊN HỆ")
         if comp_name:
             title_text = _("ĐIỆN THOẠI:") + f" {comp_name.upper()}"
-            
-        lbl_title = tk.Label(dialog, text=title_text, font=(APP_FONT_NAME, 10, "bold"), fg=self.btn_color, bg=self.bg_color)
-        lbl_title.pack(pady=(15, 10))
+
+        make_ctk_label(card, text=title_text, app=self, fg=self.btn_color, font_size=14, bold=True).pack(pady=(14, 8))
 
         display_text = phone_val if phone_val else _("Chưa có liên lạc")
-        lbl_phone = tk.Label(dialog, text=display_text, font=(APP_FONT_NAME, 16, "bold"), fg="#2ECC71", bg=self.entry_bg, bd=0, height=1, width=20)
-        lbl_phone.pack(pady=(5, 15))
+        val_box = make_ctk_card(card, app=self, fg_color=self.entry_bg, corner_radius=10, height=40)
+        val_box.pack(fill=tk.X, padx=24, pady=(0, 14))
+        make_ctk_label(val_box, text=display_text, app=self, fg="#2ECC71", bg_fallback=self.entry_bg,
+                       font_size=18, bold=True).pack(pady=6)
 
-        btn_ok = tk.Button(
-            dialog, text=_("Đóng"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.text_white, bg=self.btn_color, activebackground=self.btn_hover,
-            relief=tk.FLAT, bd=0, width=12, pady=5, cursor="hand2", command=dialog.destroy
-        )
-        btn_ok.pack()
+        btn_ok = make_ctk_button(card, _("Đóng"), dialog.destroy, app=self, width=120, height=34)
+        btn_ok.pack(pady=(0, 14))
+
+        center_toplevel_96dpi(dialog, self, 350, 185)
+        dialog.deiconify()
         setup_dialog_keyboard(
             dialog,
             on_enter=dialog.destroy,
@@ -2727,6 +2699,8 @@ Comment=Remote Desktop P2P AutoStart
 
     def show_disclaimer_dialog(self, require_accept=False):
         from core.disclaimer import load_disclaimer_text
+        from tkinter import ttk
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button
         body = load_disclaimer_text(self.current_lang.get() if hasattr(self, "current_lang") else "vi")
         if not body:
             body = load_disclaimer_text("vi")
@@ -2743,46 +2717,23 @@ Comment=Remote Desktop P2P AutoStart
         except Exception:
             pass
 
-        heading_fg = getattr(self, "text_white", "#1A2332")
-        body_fg = getattr(self, "entry_fg", heading_fg)
-        body_bg = getattr(self, "card_color", "#FFFFFF")
+        body_fg = getattr(self, "entry_fg", getattr(self, "text_white", "#1A2332"))
+        body_bg = getattr(self, "entry_bg", "#FFFFFF")
 
-        tk.Label(
-            dlg,
+        outer = make_ctk_card(dlg, app=self, corner_radius=16)
+        outer.pack(fill=tk.BOTH, expand=True, padx=14, pady=14)
+
+        make_ctk_label(
+            outer,
             text=_("Tuyên bố miễn trừ trách nhiệm"),
-            font=(APP_FONT_NAME, 12, "bold"),
-            fg=heading_fg,
-            bg=self.bg_color,
-        ).pack(pady=(12, 6), padx=12)
+            app=self,
+            fg=self.btn_color,
+            font_size=17,
+            bold=True,
+        ).pack(pady=(14, 8), padx=16)
 
-        wrap = tk.Frame(dlg, bg=self.bg_color)
-        wrap.pack(fill=tk.BOTH, expand=True, padx=12, pady=(0, 8))
-        scroll = tk.Scrollbar(wrap)
-        scroll.pack(side=tk.RIGHT, fill=tk.Y)
-        txt = tk.Text(
-            wrap,
-            wrap=tk.WORD,
-            font=(APP_FONT_NAME, 9),
-            fg=body_fg,
-            bg=body_bg,
-            insertbackground=body_fg,
-            relief=tk.FLAT,
-            bd=8,
-            yscrollcommand=scroll.set,
-            highlightthickness=0,
-        )
-        txt.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        scroll.config(command=txt.yview)
-        txt.insert("1.0", body)
-        txt.tag_add("body", "1.0", "end")
-        txt.tag_configure("body", foreground=body_fg, background=body_bg)
-        txt.configure(fg=body_fg, bg=body_bg, insertbackground=body_bg, takefocus=0)
-        txt.bind("<Key>", lambda e: "break")
-        txt.bind("<<Paste>>", lambda e: "break")
-        txt.bind("<<Cut>>", lambda e: "break")
-
-        btns = tk.Frame(dlg, bg=self.bg_color)
-        btns.pack(pady=(0, 14))
+        btns = make_ctk_card(outer, app=self, fg_color="transparent", corner_radius=0)
+        btns.pack(side=tk.BOTTOM, pady=(4, 14))
 
         def accept():
             self.disclaimer_accepted = True
@@ -2804,65 +2755,55 @@ Comment=Remote Desktop P2P AutoStart
             os._exit(0)
 
         if require_accept:
-            tk.Label(
-                dlg,
+            make_ctk_label(
+                outer,
                 text=_("Bạn phải đồng ý để tiếp tục sử dụng phần mềm."),
-                font=(APP_FONT_NAME, 8),
-                fg=self.text_gray if hasattr(self, "text_gray") else "#A0A0A0",
-                bg=self.bg_color,
-            ).pack(pady=(0, 8))
-            btn_accept = tk.Button(
-                btns,
-                text=_("Tôi đã đọc và đồng ý"),
-                font=(APP_FONT_NAME, 9, "bold"),
-                fg=self.text_white,
-                bg=self.btn_color,
-                activebackground=self.btn_hover,
-                relief=tk.FLAT,
-                bd=0,
-                padx=16,
-                pady=6,
-                cursor="hand2",
-                command=accept,
-            )
+                app=self,
+                fg=getattr(self, "text_gray", "#A0A0A0"),
+                font_size=11,
+                italic=True,
+            ).pack(side=tk.BOTTOM, pady=(0, 6))
+            btn_accept = make_ctk_button(btns, _("Tôi đã đọc và đồng ý"), accept, app=self, width=185, height=36)
             btn_accept.pack(side=tk.LEFT, padx=6)
-            btn_decline = tk.Button(
-                btns,
-                text=_("Không đồng ý — Thoát"),
-                font=(APP_FONT_NAME, 9, "bold"),
-                fg=self.text_white,
-                bg="#E05252",
-                activebackground="#C04242",
-                relief=tk.FLAT,
-                bd=0,
-                padx=16,
-                pady=6,
-                cursor="hand2",
-                command=decline,
-            )
+            btn_decline = make_ctk_button(btns, _("Không đồng ý — Thoát"), decline, app=self,
+                                          fg="#E05252", hover="#C04242", text_color="#FFFFFF", width=185, height=36)
             btn_decline.pack(side=tk.LEFT, padx=6)
             dlg.protocol("WM_DELETE_WINDOW", decline)
             disc_nav = [btn_accept, btn_decline]
             disc_default = btn_accept
         else:
-            btn_close_disc = tk.Button(
-                btns,
-                text=_("Đóng"),
-                font=(APP_FONT_NAME, 9, "bold"),
-                fg=self.text_white,
-                bg="#E05252",
-                activebackground="#C04242",
-                relief=tk.FLAT,
-                bd=0,
-                padx=25,
-                pady=6,
-                cursor="hand2",
-                command=dlg.destroy,
-            )
+            btn_close_disc = make_ctk_button(btns, _("Đóng"), dlg.destroy, app=self,
+                                             fg="#E05252", hover="#C04242", text_color="#FFFFFF", width=130, height=36)
             btn_close_disc.pack()
             dlg.protocol("WM_DELETE_WINDOW", dlg.destroy)
             disc_nav = [btn_close_disc]
             disc_default = btn_close_disc
+
+        wrap = make_ctk_card(outer, app=self, fg_color=body_bg, corner_radius=10)
+        wrap.pack(fill=tk.BOTH, expand=True, padx=16, pady=(0, 8))
+        scroll = ttk.Scrollbar(wrap, orient=tk.VERTICAL)
+        scroll.pack(side=tk.RIGHT, fill=tk.Y, padx=(0, 4), pady=6)
+        txt = tk.Text(
+            wrap,
+            wrap=tk.WORD,
+            font=(APP_FONT_NAME, 9),
+            fg=body_fg,
+            bg=body_bg,
+            insertbackground=body_fg,
+            relief=tk.FLAT,
+            bd=8,
+            yscrollcommand=scroll.set,
+            highlightthickness=0,
+        )
+        txt.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(4, 0), pady=4)
+        scroll.config(command=txt.yview)
+        txt.insert("1.0", body)
+        txt.tag_add("body", "1.0", "end")
+        txt.tag_configure("body", foreground=body_fg, background=body_bg)
+        txt.configure(fg=body_fg, bg=body_bg, insertbackground=body_bg, takefocus=0)
+        txt.bind("<Key>", lambda e: "break")
+        txt.bind("<<Paste>>", lambda e: "break")
+        txt.bind("<<Cut>>", lambda e: "break")
 
         setup_dialog_keyboard(
             dlg,
@@ -2880,7 +2821,7 @@ Comment=Remote Desktop P2P AutoStart
         dlg.bind("<Next>", lambda e: (txt.yview_scroll(1, "pages"), "break")[1])
 
         dlg.update_idletasks()
-        dw, dh = 560, 480
+        dw, dh = 580, 490
         try:
             self.update_idletasks()
             ax = int(self.winfo_rootx())
@@ -2910,69 +2851,46 @@ Comment=Remote Desktop P2P AutoStart
             self.wait_window(dlg)
 
     def show_about_dialog(self):
-        # Tạo cửa sổ Toplevel mới đóng vai trò Modal
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, center_toplevel_96dpi
         about = tk.Toplevel(self)
+        about.withdraw()
         about.title(_("About"))
         about.resizable(False, False)
         about.configure(bg=self.bg_color)
-        
-        # Thiết lập thuộc tính Modal (nổi lên trên cửa sổ chính và chặn tương tác bên ngoài)
         about.transient(self)
         about.grab_set()
-        
-        # Thiết kế giao diện premium cho dialog About
+
+        card = make_ctk_card(about, app=self, corner_radius=16)
+        card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
+
         about_title_str = (
             "Easy QuickSupport"
             if getattr(self, "is_quicksupport", False)
             else ("Easy Remote Desktop Host" if getattr(self, "is_host_only", False) else "Easy Remote Desktop")
         )
-        title_label = tk.Label(about, text=about_title_str, font=("Inter", 13, "bold"), fg=self.text_white, bg=self.bg_color)
-        title_label.pack(pady=(15, 2))
-        
-        ai_label = tk.Label(about, text=_("AI Pro Version"), font=("Inter", 9, "bold"), fg=self.btn_color, bg=self.bg_color)
-        ai_label.pack(pady=(0, 5))
-        
-        contact_label = tk.Label(about, text=_("Liên hệ: Mr. Tuyến - 0941 261 771"), font=("Inter", 10), fg=self.text_gray, bg=self.bg_color)
-        contact_label.pack(pady=(0, 8))
+        make_ctk_label(card, text=about_title_str, app=self, fg=self.text_white, font_size=19, bold=True).pack(pady=(16, 2))
+        make_ctk_label(card, text=_("AI Pro Version"), app=self, fg=self.btn_color, font_size=13, bold=True).pack(pady=(0, 8))
+        make_ctk_label(card, text=_("Liên hệ: Mr. Tuyến - 0941 261 771"), app=self, fg=self.text_gray, font_size=13).pack(pady=(0, 12))
 
-        disc_btn = tk.Button(
-            about,
-            text=_("Tuyên bố miễn trừ trách nhiệm"),
-            font=("Inter", 8, "bold"),
-            fg=self.btn_color,
-            bg=self.bg_color,
-            activeforeground=self.text_white,
-            activebackground=self.bg_color,
-            bd=0,
-            cursor="hand2",
-            command=lambda: (about.grab_release(), about.destroy(), self.show_disclaimer_dialog(require_accept=False)),
+        disc_btn = make_ctk_button(
+            card,
+            _("Tuyên bố miễn trừ trách nhiệm"),
+            lambda: (about.grab_release(), about.destroy(), self.show_disclaimer_dialog(require_accept=False)),
+            app=self,
+            fg=self.entry_bg,
+            hover=self.btn_hover,
+            text_color=self.btn_color,
+            height=30,
+            font_size=12,
         )
-        disc_btn.pack(pady=(0, 10))
-        
-        close_btn = tk.Button(about, text=_("Đóng"), font=("Inter", 9, "bold"), fg=self.text_white, bg="#E05252", 
-                              activeforeground=self.text_white, activebackground="#C04242",
-                              bd=0, padx=25, pady=6, cursor="hand2", command=about.destroy)
-        close_btn.pack(pady=(0, 15))
-        
-        # Cập nhật layout để lấy kích thước hình học chính xác
-        about.update_idletasks()
-        
-        # Kích thước cố định của dialog About
-        dialog_w = 340
-        dialog_h = 210
-        
-        # Lấy thông số tọa độ và kích thước của cửa sổ chính UnifiedApp
-        parent_x = self.winfo_x()
-        parent_y = self.winfo_y()
-        parent_w = self.winfo_width()
-        parent_h = self.winfo_height()
-        
-        # Tính toán tọa độ x, y để căn chính xác giữa cửa sổ chính
-        x = parent_x + (parent_w - dialog_w) // 2
-        y = parent_y + (parent_h - dialog_h) // 2
-        
-        # Áp dụng hình học hình chữ nhật căn giữa
-        about.geometry(f"{dialog_w}x{dialog_h}+{x}+{y}")
+        disc_btn.pack(padx=28, fill=tk.X, pady=(0, 10))
+
+        close_btn = make_ctk_button(card, _("Đóng"), about.destroy, app=self,
+                                    fg="#E05252", hover="#C04242", text_color="#FFFFFF", width=130, height=34)
+        close_btn.pack(pady=(0, 16))
+
+        center_toplevel_96dpi(about, self, 360, 235)
+        about.deiconify()
         setup_dialog_keyboard(
             about,
             on_enter=about.destroy,
@@ -2982,8 +2900,6 @@ Comment=Remote Desktop P2P AutoStart
             nav_widgets=[disc_btn, close_btn],
             accent_color=self.btn_color,
         )
-        
-        # Khóa tương tác của luồng cho đến khi Modal đóng
         self.wait_window(about)
 
 
@@ -2991,64 +2907,54 @@ Comment=Remote Desktop P2P AutoStart
         if getattr(self, 'is_headless', False):
             print(f"[Info] {title}: {message}")
             return
-        import tkinter as tk
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, center_toplevel_96dpi
         p = parent if parent else self
-        
+
         dialog = tk.Toplevel(p)
-        dialog.withdraw()  # Ẩn ngay khi khởi tạo để tránh bị nháy ở góc trên bên trái màn hình
+        dialog.withdraw()
         dialog.title(title)
         dialog.resizable(False, False)
         dialog.configure(bg=self.bg_color)
         dialog.attributes("-topmost", True)
         dialog.transient(p)
         dialog.grab_set()
-        
-        # Center calculations relative to parent
-        dialog.update_idletasks()
-        w = 420
-        h = 220
-        x = p.winfo_x() + (p.winfo_width() - w) // 2
-        y = p.winfo_y() + (p.winfo_height() - h) // 2
-        dialog.geometry(f"{w}x{h}+{x}+{y}")
-        dialog.deiconify()  # Chỉ hiển thị sau khi đã tính toán căn giữa hoàn hảo!
-        
-        # Content frame
-        content_frame = tk.Frame(dialog, bg=self.bg_color)
-        content_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=(20, 10))
-        
-        # Icon & Message side-by-side
-        icon_lbl = tk.Label(content_frame, text="ℹ", font=(APP_FONT_NAME, 22), fg=self.btn_color, bg=self.bg_color)
-        icon_lbl.pack(side=tk.LEFT, anchor=tk.N, padx=(0, 15), pady=(2, 0))
-        
-        msg_lbl = tk.Label(content_frame, text=message, font=(APP_FONT_NAME, 9), fg=self.text_white, bg=self.bg_color, wraplength=310, justify=tk.LEFT)
-        msg_lbl.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, anchor=tk.N)
-        
-        # OK Button at bottom
-        btn_frame = tk.Frame(dialog, bg=self.bg_color)
-        btn_frame.pack(fill=tk.X, padx=20, pady=(0, 12))
-        
-        btn_ok = tk.Button(
-            btn_frame, text=_("OK"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.text_white, bg=self.btn_color, activebackground=self.btn_hover,
-            relief=tk.FLAT, bd=0, width=12, pady=3, cursor="hand2", command=dialog.destroy
-        )
+
+        card = make_ctk_card(dialog, app=self, corner_radius=14)
+        card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
+
+        content_frame = make_ctk_card(card, app=self, fg_color="transparent", corner_radius=0)
+        content_frame.pack(fill=tk.BOTH, expand=True, padx=18, pady=(18, 12))
+
+        badge = make_ctk_card(content_frame, app=self, fg_color=self.entry_bg, corner_radius=20, width=40, height=40)
+        badge.pack(side=tk.LEFT, anchor=tk.N, padx=(0, 14))
+        badge.pack_propagate(False)
+        make_ctk_label(badge, text="ℹ", app=self, fg=self.btn_color, bg_fallback=self.entry_bg,
+                       font_size=20, bold=True).pack(expand=True)
+
+        make_ctk_label(content_frame, text=message, app=self, fg=self.text_white, font_size=13,
+                       wraplength=315, justify=tk.LEFT, anchor="w").pack(side=tk.LEFT, fill=tk.BOTH, expand=True, anchor=tk.N)
+
+        btn_frame = make_ctk_card(card, app=self, fg_color="transparent", corner_radius=0)
+        btn_frame.pack(fill=tk.X, padx=18, pady=(0, 14))
+
+        btn_ok = make_ctk_button(btn_frame, _("OK"), dialog.destroy, app=self, width=110, height=34)
         btn_ok.pack(side=tk.RIGHT)
-        
+
         if auto_close_sec is not None:
             def update_countdown(remaining):
                 if not dialog.winfo_exists():
                     return
                 if remaining > 0:
                     btn_ok.config(text=f"{_('OK')} ({remaining}s)")
-                    if remaining % 2 == 0:
-                        btn_ok.config(bg=self.btn_hover)
-                    else:
-                        btn_ok.config(bg=self.btn_color)
+                    btn_ok.config(bg=self.btn_hover if remaining % 2 == 0 else self.btn_color)
                     dialog.after(1000, update_countdown, remaining - 1)
                 else:
                     dialog.destroy()
             update_countdown(auto_close_sec)
-        
+
+        center_toplevel_96dpi(dialog, p, 430, 185)
+        dialog.deiconify()
+
         setup_dialog_keyboard(
             dialog,
             on_enter=dialog.destroy,
@@ -3058,7 +2964,6 @@ Comment=Remote Desktop P2P AutoStart
             nav_widgets=[btn_ok],
             accent_color=self.btn_color,
         )
-        # Đợi cho đến khi cửa sổ Modal này đóng để đồng bộ luồng chặn
         self.wait_window(dialog)
         self.force_repaint()
 
@@ -3067,48 +2972,43 @@ Comment=Remote Desktop P2P AutoStart
         if getattr(self, 'is_headless', False):
             print(f"[Error] {title}: {message}", file=sys.stderr)
             return
-        import tkinter as tk
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, center_toplevel_96dpi
         p = parent if parent else self
-        
+
         dialog = tk.Toplevel(p)
-        dialog.withdraw()  # Ẩn ngay khi khởi tạo để tránh bị nháy ở góc trên bên trái màn hình
+        dialog.withdraw()
         dialog.title(title)
         dialog.resizable(False, False)
         dialog.configure(bg=self.bg_color)
         dialog.attributes("-topmost", True)
         dialog.transient(p)
         dialog.grab_set()
-        
-        # Center calculations relative to parent
-        dialog.update_idletasks()
-        w = 420
-        h = 220
-        x = p.winfo_x() + (p.winfo_width() - w) // 2
-        y = p.winfo_y() + (p.winfo_height() - h) // 2
-        dialog.geometry(f"{w}x{h}+{x}+{y}")
-        dialog.deiconify()  # Chỉ hiển thị sau khi đã tính toán căn giữa hoàn hảo!
-        
-        # Content frame
-        content_frame = tk.Frame(dialog, bg=self.bg_color)
-        content_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=(20, 10))
-        
-        # Icon & Message side-by-side
-        icon_lbl = tk.Label(content_frame, text="⚠", font=(APP_FONT_NAME, 22), fg="#E05252", bg=self.bg_color)
-        icon_lbl.pack(side=tk.LEFT, anchor=tk.N, padx=(0, 15), pady=(2, 0))
-        
-        msg_lbl = tk.Label(content_frame, text=message, font=(APP_FONT_NAME, 9), fg=self.text_white, bg=self.bg_color, wraplength=310, justify=tk.LEFT)
-        msg_lbl.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, anchor=tk.N)
-        
-        # OK Button at bottom
-        btn_frame = tk.Frame(dialog, bg=self.bg_color)
-        btn_frame.pack(fill=tk.X, padx=20, pady=(0, 12))
-        
-        btn_ok = tk.Button(
-            btn_frame, text=_("OK"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.text_white, bg="#E05252", activebackground="#C0392B",
-            relief=tk.FLAT, bd=0, width=8, pady=3, cursor="hand2", command=dialog.destroy
-        )
+
+        card = make_ctk_card(dialog, app=self, corner_radius=14)
+        card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
+
+        content_frame = make_ctk_card(card, app=self, fg_color="transparent", corner_radius=0)
+        content_frame.pack(fill=tk.BOTH, expand=True, padx=18, pady=(18, 12))
+
+        badge = make_ctk_card(content_frame, app=self, fg_color=self.entry_bg, corner_radius=20, width=40, height=40)
+        badge.pack(side=tk.LEFT, anchor=tk.N, padx=(0, 14))
+        badge.pack_propagate(False)
+        make_ctk_label(badge, text="⚠", app=self, fg="#E05252", bg_fallback=self.entry_bg,
+                       font_size=20, bold=True).pack(expand=True)
+
+        make_ctk_label(content_frame, text=message, app=self, fg=self.text_white, font_size=13,
+                       wraplength=315, justify=tk.LEFT, anchor="w").pack(side=tk.LEFT, fill=tk.BOTH, expand=True, anchor=tk.N)
+
+        btn_frame = make_ctk_card(card, app=self, fg_color="transparent", corner_radius=0)
+        btn_frame.pack(fill=tk.X, padx=18, pady=(0, 14))
+
+        btn_ok = make_ctk_button(btn_frame, _("OK"), dialog.destroy, app=self,
+                                 fg="#E05252", hover="#C0392B", text_color="#FFFFFF", width=100, height=34)
         btn_ok.pack(side=tk.RIGHT)
+
+        center_toplevel_96dpi(dialog, p, 430, 185)
+        dialog.deiconify()
+
         setup_dialog_keyboard(
             dialog,
             on_enter=dialog.destroy,
@@ -3118,8 +3018,6 @@ Comment=Remote Desktop P2P AutoStart
             nav_widgets=[btn_ok],
             accent_color="#E05252",
         )
-        
-        # Đợi cho đến khi cửa sổ Modal này đóng để đồng bộ luồng chặn
         self.wait_window(dialog)
 
 
@@ -3127,7 +3025,7 @@ Comment=Remote Desktop P2P AutoStart
         if getattr(self, 'is_headless', False):
             print("[LAN Error] Kết nối LAN thất bại - Firewall có thể đang chặn kết nối.")
             return
-        import tkinter as tk
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, center_toplevel_96dpi
 
         dialog = tk.Toplevel(self)
         dialog.withdraw()
@@ -3138,37 +3036,25 @@ Comment=Remote Desktop P2P AutoStart
         dialog.transient(self)
         dialog.grab_set()
 
-        W = 460
-        dialog.update_idletasks()
-        x = self.winfo_x() + (self.winfo_width() - W) // 2
-        y = self.winfo_y() + (self.winfo_height() - 420) // 2
-        dialog.geometry(f"{W}x420+{x}+{y}")
-        dialog.deiconify()
+        card = make_ctk_card(dialog, app=self, corner_radius=16, border_width=2, border_color="#E05252")
+        card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
-        # ── HEADER ──────────────────────────────────────────────
-        hdr = tk.Frame(dialog, bg="#C0392B", height=5)
-        hdr.pack(fill=tk.X)
+        title_frame = make_ctk_card(card, app=self, fg_color="transparent", corner_radius=0)
+        title_frame.pack(fill=tk.X, padx=18, pady=(14, 0))
 
-        title_frame = tk.Frame(dialog, bg=self.bg_color)
-        title_frame.pack(fill=tk.X, padx=20, pady=(14, 0))
-
-        tk.Label(title_frame, text="⚠", font=(APP_FONT_NAME, 22), fg="#E05252", bg=self.bg_color).pack(side=tk.LEFT, padx=(0, 10))
-        title_col = tk.Frame(title_frame, bg=self.bg_color)
+        make_ctk_label(title_frame, text="⚠", app=self, fg="#E05252", font_size=26, bold=True).pack(side=tk.LEFT, padx=(0, 10))
+        title_col = make_ctk_card(title_frame, app=self, fg_color="transparent", corner_radius=0)
         title_col.pack(side=tk.LEFT, fill=tk.BOTH)
-        tk.Label(title_col, text=_("Kết nối mạng LAN thất bại"), font=(APP_FONT_NAME, 12, "bold"),
-                 fg="#E05252", bg=self.bg_color, anchor="w").pack(anchor="w")
-        tk.Label(title_col, text=_("Cả hai máy cùng mạng nội bộ nhưng không kết nối được trực tiếp"),
-                 font=(APP_FONT_NAME, 8), fg=self.text_gray, bg=self.bg_color, anchor="w").pack(anchor="w")
+        make_ctk_label(title_col, text=_("Kết nối mạng LAN thất bại"), app=self, fg="#E05252",
+                       font_size=16, bold=True, anchor="w").pack(anchor="w")
+        make_ctk_label(title_col, text=_("Cả hai máy cùng mạng nội bộ nhưng không kết nối được trực tiếp"),
+                       app=self, fg=self.text_gray, font_size=11, anchor="w").pack(anchor="w")
 
-        # ── SEPARATOR ───────────────────────────────────────────
-        tk.Frame(dialog, bg=self.divider_color, height=1).pack(fill=tk.X, padx=20, pady=(12, 0))
+        info_frame = make_ctk_card(card, app=self, fg_color=self.entry_bg, corner_radius=12)
+        info_frame.pack(fill=tk.X, padx=18, pady=(12, 0))
 
-        # ── THÔNG TIN KỸ THUẬT ──────────────────────────────────
-        info_frame = tk.Frame(dialog, bg=self.entry_bg, bd=0, highlightthickness=1, highlightbackground=self.divider_color)
-        info_frame.pack(fill=tk.X, padx=20, pady=(12, 0))
-
-        tk.Label(info_frame, text=E(_("📋  Thông tin kỹ thuật")), font=EMOJI_FONT_8_BOLD,
-                 fg=self.btn_color, bg=self.entry_bg, anchor="w").pack(fill=tk.X, padx=12, pady=(8, 4))
+        make_ctk_label(info_frame, text=E(_("📋  Thông tin kỹ thuật")), app=self, fg=self.btn_color,
+                       bg_fallback=self.entry_bg, font_size=12, bold=True, anchor="w").pack(fill=tk.X, padx=12, pady=(8, 4))
 
         rows = [
             (_("Public IP phát hiện"), public_ip if public_ip else "N/A"),
@@ -3177,17 +3063,16 @@ Comment=Remote Desktop P2P AutoStart
             (_("Kết quả"),             _("❌  Tất cả địa chỉ LAN đều không phản hồi")),
         ]
         for label, value in rows:
-            row = tk.Frame(info_frame, bg=self.entry_bg)
+            row = make_ctk_card(info_frame, app=self, fg_color="transparent", corner_radius=0)
             row.pack(fill=tk.X, padx=12, pady=2)
-            tk.Label(row, text=f"{label}:", font=(APP_FONT_NAME, 8), fg=self.text_gray,
-                     bg=self.entry_bg, width=22, anchor="w").pack(side=tk.LEFT)
-            tk.Label(row, text=value, font=(APP_FONT_NAME, 8, "bold"), fg=self.text_white,
-                     bg=self.entry_bg, anchor="w", wraplength=240, justify=tk.LEFT).pack(side=tk.LEFT, fill=tk.X)
-        tk.Frame(info_frame, bg=self.entry_bg, height=6).pack()
+            make_ctk_label(row, text=f"{label}:", app=self, fg=self.text_gray, bg_fallback=self.entry_bg,
+                           font_size=11, width=145, anchor="w").pack(side=tk.LEFT)
+            make_ctk_label(row, text=value, app=self, fg=self.text_white, bg_fallback=self.entry_bg,
+                           font_size=11, bold=True, anchor="w", wraplength=255, justify=tk.LEFT).pack(side=tk.LEFT, fill=tk.X)
+        make_ctk_card(info_frame, app=self, fg_color="transparent", height=6).pack()
 
-        # ── NGUYÊN NHÂN & CÁCH KHẮC PHỤC ───────────────────────
-        tk.Label(dialog, text=E(_("🔧  Cách khắc phục")), font=EMOJI_FONT_BOLD,
-                 fg="#F39C12", bg=self.bg_color, anchor="w").pack(fill=tk.X, padx=20, pady=(12, 4))
+        make_ctk_label(card, text=E(_("🔧  Cách khắc phục")), app=self, fg="#F39C12",
+                       font_size=13, bold=True, anchor="w").pack(fill=tk.X, padx=18, pady=(12, 4))
 
         steps = [
             ("1", _("Kiểm tra Tường lửa Windows"),
@@ -3198,29 +3083,29 @@ Comment=Remote Desktop P2P AutoStart
              _("Ứng dụng dùng cổng") + f" {BOUND_PORT}. " + _("Đảm bảo cổng này chưa bị chiếm hoặc bị chặn bởi Firewall.")),
         ]
         for num, title_step, desc in steps:
-            sf = tk.Frame(dialog, bg=self.bg_color)
-            sf.pack(fill=tk.X, padx=20, pady=2)
-            badge = tk.Label(sf, text=num, font=(APP_FONT_NAME, 8, "bold"), fg=self.bg_color,
-                             bg=self.btn_color, width=2, height=1)
+            sf = make_ctk_card(card, app=self, fg_color="transparent", corner_radius=0)
+            sf.pack(fill=tk.X, padx=18, pady=3)
+            badge = make_ctk_card(sf, app=self, fg_color=self.btn_color, corner_radius=12, width=24, height=24)
             badge.pack(side=tk.LEFT, anchor="n", padx=(0, 8), pady=2)
-            txt_col = tk.Frame(sf, bg=self.bg_color)
+            badge.pack_propagate(False)
+            make_ctk_label(badge, text=num, app=self, fg="#FFFFFF", bg_fallback=self.btn_color,
+                           font_size=11, bold=True).pack(expand=True)
+            txt_col = make_ctk_card(sf, app=self, fg_color="transparent", corner_radius=0)
             txt_col.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-            tk.Label(txt_col, text=title_step, font=(APP_FONT_NAME, 8, "bold"),
-                     fg=self.text_white, bg=self.bg_color, anchor="w").pack(anchor="w")
-            tk.Label(txt_col, text=desc, font=(APP_FONT_NAME, 8), fg=self.text_gray,
-                     bg=self.bg_color, anchor="w", wraplength=360, justify=tk.LEFT).pack(anchor="w")
+            make_ctk_label(txt_col, text=title_step, app=self, fg=self.text_white, font_size=12,
+                           bold=True, anchor="w").pack(anchor="w")
+            make_ctk_label(txt_col, text=desc, app=self, fg=self.text_gray, font_size=11,
+                           anchor="w", wraplength=375, justify=tk.LEFT).pack(anchor="w")
 
-        # ── BUTTON ──────────────────────────────────────────────
-        tk.Frame(dialog, bg="#2A2A3A", height=1).pack(fill=tk.X, padx=20, pady=(10, 0))
-        btn_frame = tk.Frame(dialog, bg=self.bg_color)
-        btn_frame.pack(fill=tk.X, padx=20, pady=(8, 14))
-        btn_understood = tk.Button(
-            btn_frame, text=_("Đã hiểu"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.text_white, bg="#E05252", activebackground="#C0392B",
-            relief=tk.FLAT, bd=0, width=12, pady=5, cursor="hand2",
-            command=dialog.destroy
-        )
+        btn_frame = make_ctk_card(card, app=self, fg_color="transparent", corner_radius=0)
+        btn_frame.pack(fill=tk.X, padx=18, pady=(10, 14))
+        btn_understood = make_ctk_button(btn_frame, _("Đã hiểu"), dialog.destroy, app=self,
+                                         fg="#E05252", hover="#C0392B", text_color="#FFFFFF", width=115, height=34)
         btn_understood.pack(side=tk.RIGHT)
+
+        center_toplevel_96dpi(dialog, self, 480, 440)
+        dialog.deiconify()
+
         setup_dialog_keyboard(
             dialog,
             on_enter=dialog.destroy,
@@ -3230,7 +3115,6 @@ Comment=Remote Desktop P2P AutoStart
             nav_widgets=[btn_understood],
             accent_color="#E05252",
         )
-
         self.wait_window(dialog)
 
 
@@ -3239,69 +3123,58 @@ Comment=Remote Desktop P2P AutoStart
             print(f"[Question] {title}: {message} -> Auto-confirmed (Yes)")
             return True
 
-        import tkinter as tk
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, center_toplevel_96dpi
         p = parent if parent else self
-        
+
         dialog = tk.Toplevel(p)
-        dialog.withdraw()  # Ẩn ngay khi khởi tạo để tránh bị nháy ở góc trên bên trái màn hình
+        dialog.withdraw()
         dialog.title(title)
         dialog.resizable(False, False)
         dialog.configure(bg=self.bg_color)
         dialog.attributes("-topmost", True)
         dialog.transient(p)
         dialog.grab_set()
-        
-        # Center calculations relative to parent
-        dialog.update_idletasks()
-        w = 420
-        h = 220
-        x = p.winfo_x() + (p.winfo_width() - w) // 2
-        y = p.winfo_y() + (p.winfo_height() - h) // 2
-        dialog.geometry(f"{w}x{h}+{x}+{y}")
-        dialog.deiconify()  # Chỉ hiển thị sau khi đã tính toán căn giữa hoàn hảo!
-        
-        # Content frame
-        content_frame = tk.Frame(dialog, bg=self.bg_color)
-        content_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=(20, 10))
-        
-        # Icon & Message side-by-side
-        icon_lbl = tk.Label(content_frame, text="❓", font=(APP_FONT_NAME, 22), fg="#F39C12", bg=self.bg_color)
-        icon_lbl.pack(side=tk.LEFT, anchor=tk.N, padx=(0, 15), pady=(2, 0))
-        
-        msg_lbl = tk.Label(content_frame, text=message, font=(APP_FONT_NAME, 9), fg=self.text_white, bg=self.bg_color, wraplength=310, justify=tk.LEFT)
-        msg_lbl.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, anchor=tk.N)
-        
+
+        card = make_ctk_card(dialog, app=self, corner_radius=14)
+        card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
+
+        content_frame = make_ctk_card(card, app=self, fg_color="transparent", corner_radius=0)
+        content_frame.pack(fill=tk.BOTH, expand=True, padx=18, pady=(18, 12))
+
+        badge = make_ctk_card(content_frame, app=self, fg_color=self.entry_bg, corner_radius=20, width=40, height=40)
+        badge.pack(side=tk.LEFT, anchor=tk.N, padx=(0, 14))
+        badge.pack_propagate(False)
+        make_ctk_label(badge, text="❓", app=self, fg="#F39C12", bg_fallback=self.entry_bg,
+                       font_size=20, bold=True).pack(expand=True)
+
+        make_ctk_label(content_frame, text=message, app=self, fg=self.text_white, font_size=13,
+                       wraplength=315, justify=tk.LEFT, anchor="w").pack(side=tk.LEFT, fill=tk.BOTH, expand=True, anchor=tk.N)
+
         result = [False]
-        
+
         def on_yes():
             result[0] = True
             dialog.destroy()
-            
+
         def on_no():
             result[0] = False
             dialog.destroy()
-            
-        # Button frame at bottom
-        btn_frame = tk.Frame(dialog, bg=self.bg_color)
-        btn_frame.pack(fill=tk.X, padx=20, pady=(0, 12))
-        
-        # Nút "Không"
-        btn_no = tk.Button(
-            btn_frame, text=_("Không"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.btn_cancel_fg, bg=self.btn_cancel_bg, activebackground="#2A2A35",
-            relief=tk.FLAT, bd=0, width=8, pady=3, cursor="hand2", command=on_no
-        )
-        btn_no.pack(side=tk.RIGHT, padx=(4, 0))
-        
-        # Nút "Có"
-        btn_yes = tk.Button(
-            btn_frame, text=_("Có"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.text_white, bg=self.btn_color, activebackground=self.btn_hover,
-            relief=tk.FLAT, bd=0, width=8, pady=3, cursor="hand2", command=on_yes
-        )
-        btn_yes.pack(side=tk.RIGHT, padx=(0, 4))
-        
+
+        btn_frame = make_ctk_card(card, app=self, fg_color="transparent", corner_radius=0)
+        btn_frame.pack(fill=tk.X, padx=18, pady=(0, 14))
+
+        btn_no = make_ctk_button(btn_frame, _("Không"), on_no, app=self,
+                                 fg=self.btn_cancel_bg, hover="#4B5563", text_color=self.btn_cancel_fg,
+                                 width=95, height=34)
+        btn_no.pack(side=tk.RIGHT, padx=(6, 0))
+
+        btn_yes = make_ctk_button(btn_frame, _("Có"), on_yes, app=self, width=95, height=34)
+        btn_yes.pack(side=tk.RIGHT)
+
         dialog.protocol("WM_DELETE_WINDOW", on_no)
+        center_toplevel_96dpi(dialog, p, 430, 185)
+        dialog.deiconify()
+
         setup_dialog_keyboard(
             dialog,
             on_enter=on_yes,
@@ -3311,8 +3184,6 @@ Comment=Remote Desktop P2P AutoStart
             nav_widgets=[btn_yes, btn_no],
             accent_color=self.btn_color,
         )
-        
-        # Đợi cho đến khi cửa sổ Modal này đóng để đồng bộ luồng chặn
         self.wait_window(dialog)
         return result[0]
 

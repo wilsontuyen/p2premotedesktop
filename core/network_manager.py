@@ -336,6 +336,7 @@ class NetworkMixin:
             else:
                 msg_title = f"{_('Đang bật máy')} {comp_name} - {fmt_id}"
 
+            from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, center_toplevel_96dpi
             top = tk.Toplevel(p)
             top.withdraw()
             top.title(_("Bật nguồn (WOL)"))
@@ -353,43 +354,37 @@ class NetworkMixin:
             except Exception:
                 pass
 
-            w, h = 380, 130
-            try:
-                px = p.winfo_x() + (p.winfo_width() - w) // 2
-                py = p.winfo_y() + (p.winfo_height() - h) // 2
-                top.geometry(f"{w}x{h}+{px}+{py}")
-            except Exception:
-                top.geometry(f"{w}x{h}")
+            card = make_ctk_card(top, app=self, corner_radius=14)
+            card.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
 
-            top.deiconify()
+            inner = make_ctk_card(card, app=self, fg_color="transparent", corner_radius=0)
+            inner.pack(fill=tk.BOTH, expand=True, padx=16, pady=(14, 8))
 
-            inner = tk.Frame(top, bg=bg_col, padx=16, pady=14)
-            inner.pack(fill=tk.BOTH, expand=True)
+            make_ctk_label(inner, text="⚡", app=self, fg="#F39C12", font_size=26, bold=True).pack(
+                side=tk.LEFT, padx=(0, 12)
+            )
 
-            lbl_icon = tk.Label(inner, text="⚡", font=("Segoe UI", 20), fg="#D35400", bg=bg_col)
-            lbl_icon.pack(side=tk.LEFT, padx=(0, 12), anchor=tk.CENTER)
-
-            txt_frame = tk.Frame(inner, bg=bg_col)
+            txt_frame = make_ctk_card(inner, app=self, fg_color="transparent", corner_radius=0)
             txt_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
-            lbl_msg = tk.Label(
-                txt_frame, text=msg_title, font=("Segoe UI", 9, "bold"),
-                fg=text_col, bg=bg_col, wraplength=270, justify=tk.LEFT
-            )
-            lbl_msg.pack(anchor=tk.W, pady=(0, 4))
+            make_ctk_label(
+                txt_frame, text=msg_title, app=self, fg=text_col, font_size=13, bold=True,
+                wraplength=285, justify=tk.LEFT, anchor="w"
+            ).pack(anchor=tk.W, pady=(0, 3))
 
-            lbl_sub = tk.Label(
-                txt_frame, text=_("Đã gửi tín hiệu Wake-on-LAN qua mạng..."), font=("Segoe UI", 8),
-                fg=gray_col, bg=bg_col, justify=tk.LEFT
-            )
-            lbl_sub.pack(anchor=tk.W)
+            make_ctk_label(
+                txt_frame, text=_("Đã gửi tín hiệu Wake-on-LAN qua mạng..."), app=self,
+                fg=gray_col, font_size=11, justify=tk.LEFT, anchor="w"
+            ).pack(anchor=tk.W)
 
-            btn_close = tk.Button(
-                top, text=f"{_('Đóng')} (5s)", font=("Segoe UI", 8),
-                fg=text_col, bg=btn_col, activebackground=btn_hover_col,
-                relief=tk.FLAT, bd=0, padx=14, pady=2, cursor="hand2", command=top.destroy
+            btn_close = make_ctk_button(
+                card, f"{_('Đóng')} (5s)", top.destroy, app=self,
+                fg=btn_col, hover=btn_hover_col, width=110, height=32, font_size=12
             )
-            btn_close.pack(side=tk.BOTTOM, pady=(0, 10))
+            btn_close.pack(side=tk.BOTTOM, pady=(0, 12))
+
+            center_toplevel_96dpi(top, p, 400, 155)
+            top.deiconify()
             from gui.components import setup_dialog_keyboard
             setup_dialog_keyboard(
                 top,
@@ -737,6 +732,7 @@ class NetworkMixin:
 
         self._merge_stored_lan_peers_safe()
             
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, make_ctk_entry, make_ctk_checkbox, center_toplevel_96dpi
         dialog = tk.Toplevel(self)
         dialog.withdraw()  # Ẩn tạm thời để tính toán kích thước/vị trí tránh nháy hình
         self.lan_computers_dialog = dialog
@@ -745,7 +741,7 @@ class NetworkMixin:
         dialog.configure(bg=self.bg_color)
         dialog.transient(self)  # Gắn transient vào cửa sổ chính để không tạo thêm icon riêng trên Taskbar (giống Danh sách máy tính đã lưu)
 
-        w = 672
+        w = 720
         h = 560
         parent_x = self.winfo_x()
         parent_y = self.winfo_y()
@@ -770,16 +766,18 @@ class NetworkMixin:
             pass
 
         dialog.geometry(f"{w}x{h}+{x}+{y}")
-        dialog.minsize(600, 500)
+        dialog.minsize(650, 500)
         dialog.deiconify()
         dialog.lift()
         dialog.focus_force()
 
         # Title
-        lbl_title = tk.Label(dialog, text=_("📡 MÁY TÍNH TRONG MẠNG LAN & VPN"), font=("Segoe UI", 11, "bold"), fg=self.btn_color, bg=self.bg_color)
+        lbl_title = make_ctk_label(dialog, text=_("📡 MÁY TÍNH TRONG MẠNG LAN & VPN"), app=self,
+                                   fg=self.btn_color, bg_fallback=self.bg_color, font_size=17, bold=True)
         lbl_title.pack(pady=(12, 2))
-        
-        lbl_desc = tk.Label(dialog, text=_("Kết nối trực tiếp tốc độ cao qua mạng nội bộ hoặc VPN (không qua Signaling Server)"), font=("Segoe UI", 8, "italic"), fg=self.text_gray, bg=self.bg_color)
+
+        lbl_desc = make_ctk_label(dialog, text=_("Kết nối trực tiếp tốc độ cao qua mạng nội bộ hoặc VPN (không qua Signaling Server)"),
+                                  app=self, fg=self.text_gray, bg_fallback=self.bg_color, font_size=12, italic=True)
         lbl_desc.pack(pady=(0, 8))
 
         def get_custom_ip_file():
@@ -875,51 +873,52 @@ class NetworkMixin:
                 pass
             init_start, init_end = default_start, default_end
 
-        # IP Range Toolbar (quét trực tiếp theo dải IP nhập vào, không phân biệt loại kết nối VPN)
+        # IP Range Toolbar bo góc hiện đại
         toolbar_bg = getattr(self, 'card_color', '#252836')
-        vpn_toolbar = tk.Frame(dialog, bg=toolbar_bg, bd=0, padx=10, pady=6)
-        vpn_toolbar.pack(fill=tk.X, padx=20, pady=(0, 6))
+        vpn_toolbar = make_ctk_card(dialog, app=self, fg_color=toolbar_bg, corner_radius=12)
+        vpn_toolbar.pack(fill=tk.X, padx=18, pady=(0, 6))
 
-        btn_vpn_scan = tk.Button(
-            vpn_toolbar, text=_("🔍 Quét dải IP"), font=("Segoe UI", 8, "bold"),
-            fg="#FFFFFF", activeforeground="#FFFFFF", bg="#8E44AD", activebackground="#9B59B6",
-            relief=tk.FLAT, bd=0, padx=12, pady=3, cursor="hand2"
+        tb_inner = make_ctk_card(vpn_toolbar, app=self, fg_color="transparent", corner_radius=0)
+        tb_inner.pack(fill=tk.X, padx=12, pady=7)
+
+        btn_vpn_scan = make_ctk_button(
+            tb_inner, _("🔍 Quét dải IP"), None, app=self,
+            fg="#8E44AD", hover="#9B59B6", text_color="#FFFFFF", height=32, font_size=12
         )
         btn_vpn_scan.pack(side=tk.RIGHT, padx=(8, 0))
 
-        lbl_ip_from = tk.Label(vpn_toolbar, text="🌐 " + _("Từ IP:"), font=("Segoe UI", 8, "bold"), fg=self.text_white, bg=toolbar_bg)
-        lbl_ip_from.pack(side=tk.LEFT, padx=(0, 5))
+        lbl_ip_from = make_ctk_label(tb_inner, text="🌐 " + _("Từ IP:"), app=self, fg=self.text_white,
+                                     bg_fallback=toolbar_bg, font_size=12, bold=True)
+        lbl_ip_from.pack(side=tk.LEFT, padx=(0, 6))
 
         start_var = tk.StringVar(value=init_start)
-        entry_start = tk.Entry(
-            vpn_toolbar, textvariable=start_var, width=15, font=("Segoe UI", 9),
-            fg=self.entry_fg, bg=self.entry_bg, insertbackground=self.text_white, relief=tk.FLAT, bd=3
-        )
-        entry_start.pack(side=tk.LEFT, padx=(0, 10))
+        start_box, entry_start = make_ctk_entry(tb_inner, app=self, textvariable=start_var, width=140,
+                                                height=32, font_size=13, corner_radius=8)
+        start_box.pack(side=tk.LEFT, padx=(0, 12))
 
-        lbl_ip_to = tk.Label(vpn_toolbar, text=_("Đến IP:"), font=("Segoe UI", 8, "bold"), fg=self.text_white, bg=toolbar_bg)
-        lbl_ip_to.pack(side=tk.LEFT, padx=(0, 5))
+        lbl_ip_to = make_ctk_label(tb_inner, text=_("Đến IP:"), app=self, fg=self.text_white,
+                                   bg_fallback=toolbar_bg, font_size=12, bold=True)
+        lbl_ip_to.pack(side=tk.LEFT, padx=(0, 6))
 
         end_var = tk.StringVar(value=init_end)
-        entry_end = tk.Entry(
-            vpn_toolbar, textvariable=end_var, width=15, font=("Segoe UI", 9),
-            fg=self.entry_fg, bg=self.entry_bg, insertbackground=self.text_white, relief=tk.FLAT, bd=3
-        )
-        entry_end.pack(side=tk.LEFT, padx=(0, 4))
+        end_box, entry_end = make_ctk_entry(tb_inner, app=self, textvariable=end_var, width=140,
+                                            height=32, font_size=13, corner_radius=8)
+        end_box.pack(side=tk.LEFT, padx=(0, 4))
 
         # Progress / Status label
-        progress_label = tk.Label(dialog, text="", font=("Segoe UI", 8, "italic"), fg="#56CCF2", bg=self.bg_color)
+        progress_label = make_ctk_label(dialog, text="", app=self, fg="#56CCF2", bg_fallback=self.bg_color,
+                                        font_size=11, italic=True)
         progress_label.pack(pady=(0, 4))
 
-        # Scrollable list frame
-        list_outer = tk.Frame(
-            dialog, bg=self.entry_bg, bd=0, relief=tk.FLAT,
-            highlightthickness=2, highlightbackground=self.divider_color, highlightcolor=self.btn_color
+        # Scrollable list frame bo góc
+        list_outer = make_ctk_card(
+            dialog, app=self, fg_color=self.entry_bg, corner_radius=14,
+            border_width=2, border_color=self.divider_color
         )
-        list_outer.pack(side=tk.TOP, fill=tk.BOTH, expand=True, padx=20, pady=(0, 8))
+        list_outer.pack(side=tk.TOP, fill=tk.BOTH, expand=True, padx=18, pady=(0, 8))
 
         canvas = tk.Canvas(list_outer, bg=self.entry_bg, highlightthickness=0, takefocus=1)
-        scrollbar = tk.Scrollbar(list_outer, orient=tk.VERTICAL, command=canvas.yview, takefocus=0)
+        scrollbar = ttk.Scrollbar(list_outer, orient=tk.VERTICAL, command=canvas.yview, takefocus=0)
         scroll_frame = tk.Frame(canvas, bg=self.entry_bg)
         active_frame_box = [scroll_frame]
         dialog._kb_selected = None
@@ -968,8 +967,8 @@ class NetworkMixin:
         canvas.bind("<Configure>", _on_canvas_configure)
         canvas.configure(yscrollcommand=scrollbar.set)
 
-        canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(8, 0), pady=8)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y, padx=(0, 6), pady=8)
 
         def _on_mousewheel(event):
             tf = active_frame_box[0]
@@ -981,7 +980,8 @@ class NetworkMixin:
         canvas.bind_all("<MouseWheel>", _on_mousewheel)
 
         # Status label (sẽ được pack neo dưới đáy trước list_outer cùng btn_frame)
-        status_label = tk.Label(dialog, text="", font=("Segoe UI", 8, "italic"), fg=self.text_gray, bg=self.bg_color)
+        status_label = make_ctk_label(dialog, text="", app=self, fg=self.text_gray, bg_fallback=self.bg_color,
+                                      font_size=11, italic=True)
 
         if not hasattr(self, "_lan_online_status_cache") or not isinstance(self._lan_online_status_cache, dict):
             self._lan_online_status_cache = {}
@@ -1197,57 +1197,61 @@ class NetworkMixin:
             pass_dialog.transient(dialog)
             pass_dialog.bind("<Escape>", lambda e: pass_dialog.destroy())
 
-            pw, ph = 360, 230
-            dialog.update_idletasks()
-            px = dialog.winfo_x() + (dialog.winfo_width() - pw) // 2
-            py = dialog.winfo_y() + (dialog.winfo_height() - ph) // 2
-            pass_dialog.geometry(f"{pw}x{ph}+{px}+{py}")
+            card_pw = make_ctk_card(pass_dialog, app=self, corner_radius=14)
+            card_pw.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
             fmt_id = f"{hwid[:3]} {hwid[3:6]} {hwid[6:9]} {hwid[9:]}" if len(hwid) == 12 else hwid
-            tk.Label(pass_dialog, text=_("Máy: ") + str(peer_info['computer_name']), font=("Segoe UI", 10, "bold"), fg=self.text_white, bg=self.bg_color).pack(pady=(15, 2))
-            tk.Label(pass_dialog, text=_("ID: ") + str(fmt_id) + _("  •  IP: ") + str(peer_info['local_ip']), font=("Segoe UI", 8), fg=self.text_gray, bg=self.bg_color).pack(pady=(0, 10))
+            make_ctk_label(card_pw, text=_("Máy: ") + str(peer_info['computer_name']), app=self,
+                           fg=self.text_white, font_size=15, bold=True).pack(pady=(14, 2))
+            make_ctk_label(card_pw, text=_("ID: ") + str(fmt_id) + _("  •  IP: ") + str(peer_info['local_ip']),
+                           app=self, fg=self.text_gray, font_size=11).pack(pady=(0, 10))
 
-            tk.Label(pass_dialog, text=_("Nhập mật khẩu:"), font=("Segoe UI", 9), fg=self.text_gray, bg=self.bg_color).pack(anchor=tk.W, padx=30)
-            
+            make_ctk_label(card_pw, text=_("Nhập mật khẩu:"), app=self, fg=self.text_gray,
+                           font_size=12, anchor="w").pack(anchor=tk.W, padx=22)
+
             pass_var = tk.StringVar(value=saved_pw)
-            pass_entry = tk.Entry(pass_dialog, textvariable=pass_var, font=("Segoe UI", 13), fg=self.entry_fg, bg=self.entry_bg, insertbackground=self.text_white, show="*", relief=tk.FLAT, bd=4)
-            pass_entry.pack(padx=30, fill=tk.X, pady=(3, 5))
+            pass_box, pass_entry = make_ctk_entry(card_pw, app=self, textvariable=pass_var, height=38,
+                                                  show="*", font_size=16)
+            pass_box.pack(padx=22, fill=tk.X, pady=(3, 8))
             if hasattr(self, "make_context_menu"):
                 self.make_context_menu(pass_entry, replace_on_paste=True)
-            
+
             save_var = tk.BooleanVar(value=True)
-            save_cb = tk.Checkbutton(pass_dialog, text=_("Lưu mật khẩu máy tính này"), variable=save_var, font=("Segoe UI", 9), fg=self.text_gray, bg=self.bg_color, selectcolor=self.bg_color, activebackground=self.bg_color, activeforeground=self.text_gray, cursor="hand2")
-            save_cb.pack(anchor=tk.W, padx=25, pady=(0, 10))
-            
-            pass_dialog.deiconify()
-            pass_dialog.lift()
-            pass_dialog.grab_set()
-            pass_entry.focus_set()
-            if saved_pw:
-                pass_entry.select_range(0, tk.END)
-            
+            save_cb = make_ctk_checkbox(card_pw, text=_("Lưu mật khẩu máy tính này"), variable=save_var,
+                                        app=self, font_size=12)
+            save_cb.pack(anchor=tk.W, padx=22, pady=(0, 12))
+
             def do_connect():
                 password = pass_var.get().strip()
                 if not password:
                     self.show_custom_error(_("Lỗi"), _("Vui lòng nhập mật khẩu!"), parent=pass_dialog)
                     return
-                    
+
                 if save_var.get():
                     _persist_peer_password(hwid, peer_info, password)
                     refresh_list()
-                        
+
                 pass_dialog.destroy()
                 self.update_status(_("Đang kết nối trực tiếp tới {name}...").format(name=peer_info['computer_name']))
                 if hasattr(self, 'connect_btn'):
                     self.connect_btn.config(state=tk.DISABLED)
                 threading.Thread(target=self._connect_lan_direct, args=(hwid, peer_info, password), daemon=True).start()
 
-            btn_frame = tk.Frame(pass_dialog, bg=self.bg_color)
-            btn_frame.pack(fill=tk.X, padx=30, pady=(0, 15))
-            btn_conn_pw = tk.Button(btn_frame, text=_("Kết nối"), font=("Segoe UI", 9, "bold"), fg=self.text_white, bg=self.btn_color, activebackground=self.btn_hover, relief=tk.FLAT, bd=0, pady=4, cursor="hand2", command=do_connect)
+            btn_frame = make_ctk_card(card_pw, app=self, fg_color="transparent", corner_radius=0)
+            btn_frame.pack(fill=tk.X, padx=22, pady=(0, 14))
+            btn_conn_pw = make_ctk_button(btn_frame, _("Kết nối"), do_connect, app=self, height=35)
             btn_conn_pw.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
-            btn_canc_pw = tk.Button(btn_frame, text=_("Hủy"), font=("Segoe UI", 9, "bold"), fg=self.btn_cancel_fg, bg=self.btn_cancel_bg, relief=tk.FLAT, bd=0, pady=4, cursor="hand2", command=pass_dialog.destroy)
+            btn_canc_pw = make_ctk_button(btn_frame, _("Hủy"), pass_dialog.destroy, app=self,
+                                          fg=self.btn_cancel_bg, hover="#4B5563", text_color=self.btn_cancel_fg, height=35)
             btn_canc_pw.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(4, 0))
+
+            center_toplevel_96dpi(pass_dialog, dialog, 380, 260)
+            pass_dialog.deiconify()
+            pass_dialog.lift()
+            pass_dialog.grab_set()
+            pass_entry.focus_set()
+            if saved_pw:
+                pass_entry.select_range(0, tk.END)
 
             from gui.components import setup_dialog_keyboard
             setup_dialog_keyboard(
@@ -1266,7 +1270,7 @@ class NetworkMixin:
             existing = _find_exact_saved_comp(peer_info.get("computer_name"), hwid, peer_info.get("saved_id"))
             current_pw = _peer_lan_password(peer_info) or (existing.get("password", "") if existing else "")
             current_mac = str(peer_info.get("macs") or (existing.get("mac") if existing else "") or "").strip()
-            
+
             pwd_win = tk.Toplevel(dialog)
             pwd_win.withdraw()
             pwd_win.title(_("Cài đặt Mật khẩu & MAC"))
@@ -1276,44 +1280,39 @@ class NetworkMixin:
             pwd_win.grab_set()
             pwd_win.bind("<Escape>", lambda e: pwd_win.destroy())
 
-            pw, ph = 380, 290
-            px = dialog.winfo_x() + (dialog.winfo_width() - pw) // 2
-            py = dialog.winfo_y() + (dialog.winfo_height() - ph) // 2
-            pwd_win.geometry(f"{pw}x{ph}+{px}+{py}")
-            pwd_win.deiconify()
+            card_pm = make_ctk_card(pwd_win, app=self, corner_radius=14)
+            card_pm.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
             comp_name = peer_info.get("computer_name", _("Máy tính"))
             disp_id = peer_info.get("hwid") or peer_info.get("saved_id") or hwid
             clean_h = ''.join(ch for ch in str(disp_id) if ch.isdigit())
             fmt_id = f"{clean_h[:3]} {clean_h[3:6]} {clean_h[6:9]} {clean_h[9:]}" if len(clean_h) == 12 else disp_id
 
-            lbl_title = tk.Label(pwd_win, text=_("🔑 MẬT KHẨU & ĐỊA CHỈ MAC"), font=("Segoe UI", 10, "bold"), fg=self.btn_color, bg=self.bg_color)
-            lbl_title.pack(pady=(12, 3))
+            make_ctk_label(card_pm, text=_("🔑 MẬT KHẨU & ĐỊA CHỈ MAC"), app=self, fg=self.btn_color,
+                           font_size=15, bold=True).pack(pady=(14, 3))
 
-            lbl_sub = tk.Label(pwd_win, text=f"💻 {comp_name}  •  ID: {fmt_id}", font=("Segoe UI", 8), fg=self.text_gray, bg=self.bg_color)
-            lbl_sub.pack(pady=(0, 8))
+            make_ctk_label(card_pm, text=f"💻 {comp_name}  •  ID: {fmt_id}", app=self, fg=self.text_gray,
+                           font_size=11).pack(pady=(0, 10))
 
-            tk.Label(pwd_win, text=_("Nhập mật khẩu kết nối:"), font=("Segoe UI", 9), fg=self.text_white, bg=self.bg_color).pack(anchor=tk.W, padx=30)
+            make_ctk_label(card_pm, text=_("Nhập mật khẩu kết nối:"), app=self, fg=self.text_white,
+                           font_size=12, anchor="w").pack(anchor=tk.W, padx=22)
 
             pw_var = tk.StringVar(value=current_pw)
-            entry_pw = tk.Entry(pwd_win, textvariable=pw_var, font=("Segoe UI", 11), fg=self.entry_fg, bg=self.entry_bg, insertbackground=self.text_white, show="*", relief=tk.FLAT, bd=3)
-            entry_pw.pack(fill=tk.X, padx=30, pady=(3, 8))
+            pw_box, entry_pw = make_ctk_entry(card_pm, app=self, textvariable=pw_var, height=36, show="*", font_size=14)
+            pw_box.pack(fill=tk.X, padx=22, pady=(3, 8))
 
-            tk.Label(pwd_win, text=_("Địa chỉ MAC (Bật nguồn WOL):"), font=("Segoe UI", 9), fg=self.text_white, bg=self.bg_color).pack(anchor=tk.W, padx=30)
+            make_ctk_label(card_pm, text=_("Địa chỉ MAC (Bật nguồn WOL):"), app=self, fg=self.text_white,
+                           font_size=12, anchor="w").pack(anchor=tk.W, padx=22)
 
             mac_var = tk.StringVar(value=current_mac)
-            entry_mac = tk.Entry(pwd_win, textvariable=mac_var, font=("Segoe UI", 10), fg=self.entry_fg, bg=self.entry_bg, insertbackground=self.text_white, relief=tk.FLAT, bd=3)
-            entry_mac.pack(fill=tk.X, padx=30, pady=(3, 2))
+            mac_box, entry_mac = make_ctk_entry(card_pm, app=self, textvariable=mac_var, height=36, font_size=13)
+            mac_box.pack(fill=tk.X, padx=22, pady=(3, 2))
             if hasattr(self, "make_context_menu"):
                 self.make_context_menu(entry_pw, replace_on_paste=True)
                 self.make_context_menu(entry_mac)
 
-            lbl_mac_hint = tk.Label(pwd_win, text=_("Ví dụ: 00-11-22-33-44-55 (hoặc dấu hai chấm)"), font=("Segoe UI", 7), fg=self.text_gray, bg=self.bg_color)
-            lbl_mac_hint.pack(anchor=tk.W, padx=30, pady=(0, 10))
-
-            entry_pw.focus()
-            if current_pw:
-                entry_pw.select_range(0, tk.END)
+            make_ctk_label(card_pm, text=_("Ví dụ: 00-11-22-33-44-55 (hoặc dấu hai chấm)"), app=self,
+                           fg=self.text_gray, font_size=11, anchor="w").pack(anchor=tk.W, padx=22, pady=(0, 10))
 
             def do_save_password():
                 new_pw = pw_var.get().strip()
@@ -1330,7 +1329,6 @@ class NetworkMixin:
 
                 _persist_peer_password(hwid, peer_info, new_pw, new_mac)
 
-                # Cập nhật partner_pass_var CHỈ KHI ID đang nhập trên màn hình chính trùng với máy này
                 if hasattr(self, 'partner_pass_var') and hasattr(self, 'partner_id_var'):
                     cur_main_id = ''.join(ch for ch in self.partner_id_var.get() if ch.isdigit())
                     if cur_main_id and cur_main_id == clean_h:
@@ -1348,12 +1346,19 @@ class NetworkMixin:
                 progress_label.config(text=_("Đã cập nhật mật khẩu & MAC cho {name}!").format(name=comp_name))
                 dialog.after(3000, lambda: progress_label.config(text=""))
 
-            btn_f = tk.Frame(pwd_win, bg=self.bg_color)
-            btn_f.pack(fill=tk.X, padx=30, pady=(0, 15))
-            btn_save_pw = tk.Button(btn_f, text=_("Lưu"), font=("Segoe UI", 9, "bold"), fg=self.text_white, bg=self.btn_color, activebackground=self.btn_hover, relief=tk.FLAT, bd=0, pady=5, cursor="hand2", command=do_save_password)
+            btn_f = make_ctk_card(card_pm, app=self, fg_color="transparent", corner_radius=0)
+            btn_f.pack(fill=tk.X, padx=22, pady=(0, 14))
+            btn_save_pw = make_ctk_button(btn_f, _("Lưu"), do_save_password, app=self, height=35)
             btn_save_pw.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
-            btn_canc_mac = tk.Button(btn_f, text=_("Hủy"), font=("Segoe UI", 9, "bold"), fg=self.btn_cancel_fg, bg=self.btn_cancel_bg, relief=tk.FLAT, bd=0, pady=5, cursor="hand2", command=pwd_win.destroy)
+            btn_canc_mac = make_ctk_button(btn_f, _("Hủy"), pwd_win.destroy, app=self,
+                                           fg=self.btn_cancel_bg, hover="#4B5563", text_color=self.btn_cancel_fg, height=35)
             btn_canc_mac.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(4, 0))
+
+            center_toplevel_96dpi(pwd_win, dialog, 400, 320)
+            pwd_win.deiconify()
+            entry_pw.focus()
+            if current_pw:
+                entry_pw.select_range(0, tk.END)
 
             from gui.components import setup_dialog_keyboard
             setup_dialog_keyboard(
@@ -3053,90 +3058,46 @@ class NetworkMixin:
         dialog.protocol("WM_DELETE_WINDOW", on_dialog_close)
         dialog.bind("<Escape>", lambda e: on_dialog_close())
 
-        # Bottom buttons (neo cố định ở đáy trước list_outer để dialog thu gọn/mở rộng không bị đè)
-        btn_frame = tk.Frame(dialog, bg=self.bg_color)
-        btn_frame.pack(side=tk.BOTTOM, before=list_outer, fill=tk.X, padx=20, pady=(0, 15))
+        # Bottom buttons bo tròn hiện đại (neo cố định ở đáy trước list_outer)
+        btn_frame = make_ctk_card(dialog, app=self, fg_color="transparent", corner_radius=0)
+        btn_frame.pack(side=tk.BOTTOM, before=list_outer, fill=tk.X, padx=18, pady=(0, 14))
         status_label.pack(side=tk.BOTTOM, before=list_outer, pady=(0, 4))
 
-        # Nút "Làm mới" với màu chữ trắng sáng (#FFFFFF) nổi bật trên nền xanh (#007ACC)
-        btn_refresh = tk.Button(
-            btn_frame, 
-            text=_("🔄 Làm mới"), 
-            font=("Segoe UI", 9, "bold"), 
-            fg="#FFFFFF", 
-            activeforeground="#FFFFFF", 
-            bg="#007ACC", 
-            activebackground="#005A9E", 
-            relief=tk.FLAT, 
-            bd=0, 
-            pady=4, 
-            padx=14, 
-            cursor="hand2", 
-            command=do_scan_once
+        btn_refresh = make_ctk_button(
+            btn_frame, _("🔄 Làm mới"), do_scan_once, app=self,
+            fg="#007ACC", hover="#005A9E", text_color="#FFFFFF", height=34, font_size=12
         )
         btn_refresh.pack(side=tk.LEFT)
         RowTooltip(btn_refresh, _("Dò tìm lại các máy trong mạng LAN & VPN và kiểm tra trạng thái Online/Offline"), bg="#FFFFFF", fg="#000000", border_color="#B0B7C3")
 
-        # Nút "Xóa sạch" để xóa toàn bộ danh sách đã quét
-        btn_clear = tk.Button(
-            btn_frame, 
-            text=_("🗑 Xóa sạch"), 
-            font=("Segoe UI", 9, "bold"), 
-            fg="#FFFFFF", 
-            activeforeground="#FFFFFF", 
-            bg="#D9534F", 
-            activebackground="#C9302C", 
-            relief=tk.FLAT, 
-            bd=0, 
-            pady=4, 
-            padx=14, 
-            cursor="hand2", 
-            command=clear_all_peers
+        btn_clear = make_ctk_button(
+            btn_frame, _("🗑 Xóa sạch"), clear_all_peers, app=self,
+            fg="#D9534F", hover="#C9302C", text_color="#FFFFFF", height=34, font_size=12
         )
-        btn_clear.pack(side=tk.LEFT, padx=(8, 0))
+        btn_clear.pack(side=tk.LEFT, padx=(6, 0))
         RowTooltip(btn_clear, _("Xóa sạch toàn bộ danh sách các máy đã quét trong mạng LAN & VPN"), bg="#FFFFFF", fg="#000000", border_color="#B0B7C3")
 
-        # Nút lọc "Hiện tên máy"
-        btn_filter_named = tk.Button(
-            btn_frame, 
-            text=_("🏷 Hiện tên máy: BẬT"), 
-            font=("Segoe UI", 9, "bold"), 
-            fg="#FFFFFF", 
-            activeforeground="#FFFFFF", 
-            bg="#27AE60", 
-            activebackground="#2ECC71", 
-            relief=tk.FLAT, 
-            bd=0, 
-            pady=4, 
-            padx=12, 
-            cursor="hand2", 
-            command=toggle_filter_named
+        btn_filter_named = make_ctk_button(
+            btn_frame, _("🏷 Hiện tên máy: BẬT"), toggle_filter_named, app=self,
+            fg="#27AE60", hover="#2ECC71", text_color="#FFFFFF", height=34, font_size=12
         )
-        btn_filter_named.pack(side=tk.LEFT, padx=(8, 0))
+        btn_filter_named.pack(side=tk.LEFT, padx=(6, 0))
         filter_named_tip_box[0] = RowTooltip(
-            btn_filter_named, 
-            _("Đang BẬT lọc: Chỉ hiện các máy có tên xác định (ẩn các IP chưa rõ tên).\nBấm để TẮT và hiển thị tất cả thiết bị."), 
+            btn_filter_named,
+            _("Đang BẬT lọc: Chỉ hiện các máy có tên xác định (ẩn các IP chưa rõ tên).\nBấm để TẮT và hiển thị tất cả thiết bị."),
             bg="#FFFFFF", fg="#000000", border_color="#B0B7C3"
         )
         _update_filter_btn_ui()
 
-        # Nút lọc "Ẩn máy Offline" (nằm kế bên phải nút "Hiện tên máy: BẬT / TẮT")
-        btn_hide_offline = tk.Button(
+        btn_hide_offline = make_ctk_button(
             btn_frame,
-            text=_("Ẩn máy Offline: BẬT") if hide_offline_var.get() else _("Ẩn máy Offline: TẮT"),
-            font=("Segoe UI", 9, "bold"),
-            fg="#FFFFFF",
-            activeforeground="#FFFFFF",
-            bg="#27AE60" if hide_offline_var.get() else "#5D6D7E",
-            activebackground="#2ECC71" if hide_offline_var.get() else "#7F8C8D",
-            relief=tk.FLAT,
-            bd=0,
-            pady=4,
-            padx=12,
-            cursor="hand2",
-            command=toggle_hide_offline
+            _("Ẩn máy Offline: BẬT") if hide_offline_var.get() else _("Ẩn máy Offline: TẮT"),
+            toggle_hide_offline, app=self,
+            fg="#27AE60" if hide_offline_var.get() else "#5D6D7E",
+            hover="#2ECC71" if hide_offline_var.get() else "#7F8C8D",
+            text_color="#FFFFFF", height=34, font_size=12
         )
-        btn_hide_offline.pack(side=tk.LEFT, padx=(8, 0))
+        btn_hide_offline.pack(side=tk.LEFT, padx=(6, 0))
         hide_offline_tip_box[0] = RowTooltip(
             btn_hide_offline,
             _("Đang BẬT ẩn máy Offline: Chỉ hiển thị các máy đang trực tuyến (Online).\nBấm để TẮT và hiển thị cả máy Offline.")
@@ -3146,18 +3107,9 @@ class NetworkMixin:
         )
         _update_hide_offline_btn_ui()
 
-        btn_close = tk.Button(
-            btn_frame, 
-            text=_("Đóng"), 
-            font=("Segoe UI", 9, "bold"), 
-            fg=self.btn_cancel_fg, 
-            bg=self.btn_cancel_bg, 
-            relief=tk.FLAT, 
-            bd=0, 
-            pady=4, 
-            padx=15, 
-            cursor="hand2", 
-            command=on_dialog_close
+        btn_close = make_ctk_button(
+            btn_frame, _("Đóng"), on_dialog_close, app=self,
+            fg=self.btn_cancel_bg, hover="#4B5563", text_color=self.btn_cancel_fg, height=34, font_size=12
         )
         btn_close.pack(side=tk.RIGHT)
         RowTooltip(btn_close, _("Đóng cửa sổ máy tính mạng LAN & VPN"), bg="#FFFFFF", fg="#000000", border_color="#B0B7C3")
@@ -3235,12 +3187,13 @@ class NetworkMixin:
             fw = None
             try:
                 fw = dialog.focus_get()
+                fw = getattr(fw, "_kb_owner", fw)
             except Exception:
                 pass
             if fw in (entry_start, entry_end):
                 run_vpn_scan_background()
                 return "break"
-            if isinstance(fw, tk.Button):
+            if isinstance(fw, tk.Button) or hasattr(fw, "invoke"):
                 try:
                     if str(fw.cget("state")) != "disabled":
                         fw.invoke()
@@ -3276,6 +3229,7 @@ class NetworkMixin:
             cur = None
             try:
                 cur = dialog.focus_get()
+                cur = getattr(cur, "_kb_owner", cur)
             except Exception:
                 pass
             idx = (avail.index(cur) + delta) % len(avail) if cur in avail else (0 if delta > 0 else len(avail) - 1)
@@ -3285,7 +3239,7 @@ class NetworkMixin:
             return "break"
 
         def _on_lan_left_right(delta, event):
-            w = event.widget
+            w = getattr(event.widget, "_kb_owner", event.widget)
             if w in (entry_start, entry_end):
                 return None
             btns = [

@@ -1,0 +1,822 @@
+"""Hệ thống widget & bố cục giao diện CustomTkinter dùng chung cho toàn bộ ứng dụng.
+
+Chạy bên trong cửa sổ tk.Tk / tk.Toplevel hiện có của ứng dụng để giữ nguyên
+hệ thống theme/palette, menu, tray icon, DPI geometry và các luồng nền.
+Nếu môi trường thiếu customtkinter (hoặc đặt ERD_LEGACY_UI=1), tự động rơi về giao diện Tkinter gốc.
+"""
+import os
+import sys
+import tkinter as tk
+
+from core.i18n import _
+
+try:
+    if os.environ.get("ERD_LEGACY_UI") == "1":
+        raise ImportError("legacy UI forced")
+    import customtkinter as ctk
+    CTK_AVAILABLE = True
+except Exception:
+    ctk = None
+    CTK_AVAILABLE = False
+
+_DPI_DEACTIVATED = False
+
+
+def _is_light(color):
+    try:
+        c = str(color or "").lstrip("#")
+        if len(c) != 6:
+            return False
+        r, g, b = int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16)
+        return (0.299 * r + 0.587 * g + 0.114 * b) > 150
+    except Exception:
+        return False
+
+
+def sync_ctk_appearance(color_or_app="#1E1E24"):
+    """Đồng bộ chế độ sáng/tối của CustomTkinter theo bảng màu hiện tại và tắt auto-DPI thừa."""
+    global _DPI_DEACTIVATED
+    if not CTK_AVAILABLE:
+        return
+    if not _DPI_DEACTIVATED:
+        try:
+            ctk.deactivate_automatic_dpi_awareness()
+        except Exception:
+            pass
+        _DPI_DEACTIVATED = True
+    col = color_or_app
+    if not isinstance(col, str):
+        col = getattr(color_or_app, "card_color", getattr(color_or_app, "bg_color", "#1E1E24"))
+    try:
+        ctk.set_appearance_mode("light" if _is_light(col) else "dark")
+    except Exception:
+        pass
+
+
+def unwrap_focus_widget(w):
+    """Nếu widget đang nhận focus là canvas/entry con của CTk widget, trả về widget CTk cha."""
+    if w is None:
+        return None
+    return getattr(w, "_kb_owner", w)
+
+
+if CTK_AVAILABLE:
+
+    class CLabel(ctk.CTkLabel):
+        """CTkLabel tương thích .config(fg=...) / .cget('fg') như tk.Label."""
+
+        def __init__(self, master, **kw):
+            if "fg" in kw:
+                kw["text_color"] = kw.pop("fg")
+            if "foreground" in kw:
+                kw["text_color"] = kw.pop("foreground")
+            kw.pop("bg", None)
+            kw.pop("background", None)
+            kw.pop("bd", None)
+            kw.pop("relief", None)
+            if "fg_color" not in kw:
+                kw["fg_color"] = "transparent"
+            super().__init__(master, **kw)
+
+        def configure(self, require_redraw=False, **kw):
+            if "fg" in kw:
+                kw["text_color"] = kw.pop("fg")
+            if "foreground" in kw:
+                kw["text_color"] = kw.pop("foreground")
+            kw.pop("bg", None)
+            kw.pop("background", None)
+            kw.pop("bd", None)
+            kw.pop("relief", None)
+            super().configure(require_redraw=require_redraw, **kw)
+
+        config = configure
+
+        def cget(self, attribute_name):
+            if attribute_name in ("fg", "foreground"):
+                attribute_name = "text_color"
+            return super().cget(attribute_name)
+
+    class CFrame(ctk.CTkFrame):
+        """CTkFrame tương thích .config(bg=..., highlightbackground=...) như tk.Frame."""
+
+        def __init__(self, master, **kw):
+            if "bg" in kw:
+                kw["fg_color"] = kw.pop("bg")
+            if "background" in kw:
+                kw["fg_color"] = kw.pop("background")
+            ht = kw.pop("highlightthickness", None)
+            hb = kw.pop("highlightbackground", None)
+            kw.pop("highlightcolor", None)
+            kw.pop("bd", None)
+            kw.pop("relief", None)
+            if hb and "border_color" not in kw:
+                kw["border_color"] = hb
+            if ht and "border_width" not in kw:
+                try:
+                    if int(ht) > 0:
+                        kw["border_width"] = int(ht)
+                except Exception:
+                    pass
+            super().__init__(master, **kw)
+
+        def configure(self, require_redraw=False, **kw):
+            if "bg" in kw:
+                kw["fg_color"] = kw.pop("bg")
+            if "background" in kw:
+                kw["fg_color"] = kw.pop("background")
+            hb = kw.pop("highlightbackground", None)
+            kw.pop("highlightthickness", None)
+            kw.pop("highlightcolor", None)
+            kw.pop("bd", None)
+            kw.pop("relief", None)
+            if hb is not None:
+                kw["border_color"] = hb
+            super().configure(require_redraw=require_redraw, **kw)
+
+        config = configure
+
+        def cget(self, attribute_name):
+            if attribute_name in ("bg", "background"):
+                attribute_name = "fg_color"
+            return super().cget(attribute_name)
+
+    class KbButton(ctk.CTkButton):
+        """CTkButton nhận Tab/mũi tên, bấm bằng Enter/Space/.invoke(), viền focus & tương thích .config(bg=/fg=)."""
+
+        def __init__(self, master, focus_border="#FFFFFF", **kw):
+            self._map_legacy_kw(kw, is_init=True)
+            self._kb_cmd = kw.get("command")
+            self._focus_border = focus_border
+            self._normal_bw = kw.get("border_width", 0)
+            self._normal_bc = kw.get("border_color", None)
+            if "text_color_disabled" not in kw:
+                kw["text_color_disabled"] = "#9CA3AF"
+            super().__init__(master, **kw)
+            try:
+                self._canvas.configure(takefocus=1, highlightthickness=0)
+                self._canvas._kb_owner = self
+                if getattr(self, "_text_label", None) is not None:
+                    self._text_label._kb_owner = self
+            except Exception:
+                pass
+            self._is_kb_focusable = True
+            for seq in ("<Return>", "<KP_Enter>", "<space>"):
+                self.bind(seq, self._kb_invoke)
+                try:
+                    self._canvas.bind(seq, self._kb_invoke)
+                except Exception:
+                    pass
+            self.bind("<FocusIn>", self._on_focus_in)
+            self.bind("<FocusOut>", self._on_focus_out)
+            try:
+                self._canvas.bind("<FocusIn>", self._on_focus_in)
+                self._canvas.bind("<FocusOut>", self._on_focus_out)
+            except Exception:
+                pass
+
+        @staticmethod
+        def _map_legacy_kw(kw, is_init=False):
+            if "bg" in kw:
+                kw["fg_color"] = kw.pop("bg")
+            if "background" in kw:
+                kw["fg_color"] = kw.pop("background")
+            if "fg" in kw:
+                kw["text_color"] = kw.pop("fg")
+            if "foreground" in kw:
+                kw["text_color"] = kw.pop("foreground")
+            if "activebackground" in kw:
+                kw["hover_color"] = kw.pop("activebackground")
+            for k in ("activeforeground", "relief", "bd", "padx", "pady", "highlightthickness", "highlightbackground"):
+                kw.pop(k, None)
+
+        def configure(self, require_redraw=False, **kw):
+            self._map_legacy_kw(kw, is_init=False)
+            if "command" in kw:
+                self._kb_cmd = kw["command"]
+            cursor_val = kw.pop("cursor", None)
+            if cursor_val is not None:
+                try:
+                    tk.Frame.configure(self, cursor=cursor_val)
+                    self._canvas.configure(cursor=cursor_val)
+                except Exception:
+                    pass
+            if kw:
+                super().configure(require_redraw=require_redraw, **kw)
+
+        config = configure
+
+        def cget(self, attribute_name):
+            if attribute_name in ("bg", "background"):
+                attribute_name = "fg_color"
+            elif attribute_name in ("fg", "foreground"):
+                attribute_name = "text_color"
+            return super().cget(attribute_name)
+
+        def focus_set(self):
+            try:
+                self._canvas.focus_set()
+            except Exception:
+                super().focus_set()
+
+        focus = focus_set
+
+        def invoke(self):
+            return self._kb_invoke()
+
+        def _kb_invoke(self, _event=None):
+            if callable(self._kb_cmd) and str(self.cget("state")) != "disabled":
+                self._kb_cmd()
+            return "break"
+
+        def _on_focus_in(self, _e=None):
+            try:
+                if str(self.cget("state")) == "disabled":
+                    return
+                super().configure(border_width=2, border_color=self._focus_border)
+            except Exception:
+                pass
+
+        def _on_focus_out(self, _e=None):
+            try:
+                if self._normal_bw:
+                    super().configure(border_width=self._normal_bw, border_color=self._normal_bc)
+                else:
+                    super().configure(border_width=0)
+            except Exception:
+                pass
+
+    class CCheckBox(ctk.CTkCheckBox):
+        """CTkCheckBox hiện đại hỗ trợ điều hướng phím Tab/Mũi tên và Space."""
+
+        def __init__(self, master, focus_border="#00ADB5", **kw):
+            self._focus_border = focus_border
+            self._normal_bc = kw.get("border_color", "#6B7280")
+            kw.setdefault("checkbox_width", 18)
+            kw.setdefault("checkbox_height", 18)
+            kw.setdefault("corner_radius", 5)
+            kw.setdefault("border_width", 2)
+            super().__init__(master, **kw)
+            try:
+                self._canvas.configure(takefocus=1, highlightthickness=0)
+                self._canvas._kb_owner = self
+                if getattr(self, "_text_label", None) is not None:
+                    self._text_label._kb_owner = self
+            except Exception:
+                pass
+            self._is_kb_focusable = True
+            for seq in ("<space>",):
+                self.bind(seq, self._kb_toggle)
+                try:
+                    self._canvas.bind(seq, self._kb_toggle)
+                except Exception:
+                    pass
+            try:
+                self._canvas.bind("<FocusIn>", lambda _e: super(CCheckBox, self).configure(border_color=self._focus_border))
+                self._canvas.bind("<FocusOut>", lambda _e: super(CCheckBox, self).configure(border_color=self._normal_bc))
+            except Exception:
+                pass
+
+        def focus_set(self):
+            try:
+                self._canvas.focus_set()
+            except Exception:
+                super().focus_set()
+
+        focus = focus_set
+
+        def _kb_toggle(self, _e=None):
+            if str(self.cget("state")) != "disabled":
+                self.toggle()
+            return "break"
+
+
+class _SafeToolTip:
+    """Tooltip nhỏ không phụ thuộc widget.bbox (không có trên CTkButton)."""
+
+    def __init__(self, widget, text):
+        self.widget = widget
+        self.text = text
+        self.tw = None
+        widget.bind("<Enter>", self._enter)
+        widget.bind("<Leave>", self._close)
+        widget.bind("<ButtonPress>", self._close)
+
+    def _enter(self, _e=None):
+        self._close()
+        try:
+            x = self.widget.winfo_rootx() + 20
+            y = self.widget.winfo_rooty() + self.widget.winfo_height() + 4
+            self.tw = tk.Toplevel(self.widget)
+            self.tw.wm_overrideredirect(True)
+            self.tw.wm_geometry("+%d+%d" % (x, y))
+            tk.Label(self.tw, text=self.text, background="#ffffe0", relief="solid",
+                     borderwidth=1, padx=4, pady=2,
+                     font=("Segoe UI" if sys.platform == "win32" else "Helvetica", 9)).pack()
+        except Exception:
+            self.tw = None
+
+    def _close(self, _e=None):
+        if self.tw is not None:
+            try:
+                self.tw.destroy()
+            except Exception:
+                pass
+            self.tw = None
+
+
+def ctk_font(size=13, weight="normal", slant="roman", family=None):
+    fam = family or ("Segoe UI" if sys.platform == "win32" else "Helvetica")
+    if CTK_AVAILABLE:
+        return ctk.CTkFont(family=fam, size=size, weight=weight, slant=slant)
+    style = []
+    if weight == "bold":
+        style.append("bold")
+    if slant == "italic":
+        style.append("italic")
+    return (fam, max(8, int(size * 0.75)), *style) if style else (fam, max(8, int(size * 0.75)))
+
+
+def make_ctk_card(parent, app=None, fg_color=None, corner_radius=14, border_width=0, border_color=None, **kw):
+    """Tạo khung card bo góc CustomTkinter (tự động rơi về tk.Frame nếu thiếu CTk)."""
+    col = fg_color if fg_color is not None else getattr(app, "card_color", getattr(app, "bg_color", "#2A2A35"))
+    if not CTK_AVAILABLE:
+        tk_bg = getattr(app, "bg_color", "#1E1E24") if col == "transparent" else col
+        tk_kw = {"bg": tk_bg, "bd": 0, "relief": tk.FLAT}
+        if border_width and border_color:
+            tk_kw["highlightthickness"] = border_width
+            tk_kw["highlightbackground"] = border_color
+        if "height" in kw:
+            tk_kw["height"] = kw["height"]
+        if "width" in kw:
+            tk_kw["width"] = kw["width"]
+        return tk.Frame(parent, **tk_kw)
+    if col != "transparent":
+        sync_ctk_appearance(col)
+    c_kw = {"fg_color": col, "corner_radius": corner_radius, "border_width": border_width}
+    if border_color is not None:
+        c_kw["border_color"] = border_color
+    c_kw.update(kw)
+    return CFrame(parent, **c_kw)
+
+
+def make_ctk_label(parent, text="", app=None, fg=None, bg_fallback=None, font_size=13,
+                   bold=False, italic=False, **kw):
+    """Tạo nhãn chữ sắc nét CustomTkinter (tự động rơi về tk.Label nếu thiếu CTk)."""
+    col = fg if fg is not None else getattr(app, "text_white", "#FFFFFF")
+    fnt = ctk_font(font_size, "bold" if bold else "normal", "italic" if italic else "roman")
+    if not CTK_AVAILABLE:
+        bg_c = bg_fallback or getattr(app, "card_color", getattr(app, "bg_color", "#1E1E24"))
+        tk_kw = {"text": text, "font": fnt, "fg": col, "bg": bg_c}
+        for k in ("wraplength", "justify", "anchor", "textvariable", "cursor"):
+            if k in kw:
+                tk_kw[k] = kw[k]
+        return tk.Label(parent, **tk_kw)
+    return CLabel(parent, text=text, font=fnt, text_color=col, **kw)
+
+
+def center_toplevel_96dpi(dialog, parent, base_w, min_base_h):
+    """Đặt kích thước & căn giữa dialog theo đơn vị chuẩn 96-DPI (tránh nhân đôi DPI với _scaled_toplevel_geometry)."""
+    try:
+        dialog.update_idletasks()
+        scale = max(1.0, float(dialog.winfo_fpixels("1i")) / 96.0)
+        req_base_h = int(round(dialog.winfo_reqheight() / scale)) + 6
+    except Exception:
+        req_base_h = min_base_h
+    h = max(int(min_base_h), req_base_h)
+    w = int(base_w)
+    if parent is not None:
+        try:
+            px = parent.winfo_x() + (parent.winfo_width() - w) // 2
+            py = parent.winfo_y() + (parent.winfo_height() - h) // 2
+            dialog.geometry(f"{w}x{h}+{px}+{py}")
+            return
+        except Exception:
+            pass
+    dialog.geometry(f"{w}x{h}")
+
+
+def make_ctk_button(parent, text, command=None, app=None, fg=None, hover=None, text_color=None,
+                    width=0, height=34, corner_radius=10, font_size=13, bold=True, **kw):
+    """Tạo nút bo tròn CustomTkinter (hoặc tk.Button phẳng nếu không có CTk)."""
+    accent = fg or getattr(app, "btn_color", "#00ADB5")
+    accent_h = hover or getattr(app, "btn_hover", "#008B90")
+    card_col = getattr(app, "card_color", getattr(app, "bg_color", "#1E1E24"))
+    if text_color is None:
+        if fg is not None and fg != getattr(app, "btn_color", None):
+            text_color = "#FFFFFF" if not _is_light(fg) else "#0F172A"
+        else:
+            text_color = "#FFFFFF" if not _is_light(accent) else "#0F172A"
+    if not CTK_AVAILABLE:
+        return tk.Button(
+            parent, text=text, command=command,
+            font=ctk_font(font_size, "bold" if bold else "normal"),
+            fg=text_color, bg=accent, activebackground=accent_h, activeforeground=text_color,
+            relief=tk.FLAT, bd=0, padx=12, pady=5, cursor="hand2",
+        )
+    sync_ctk_appearance(card_col)
+    focus_border = "#0F172A" if _is_light(card_col) else "#FFFFFF"
+    return KbButton(
+        parent, text=text, command=command, width=width, height=height,
+        corner_radius=corner_radius, fg_color=accent, hover_color=accent_h,
+        text_color=text_color, font=ctk_font(font_size, "bold" if bold else "normal"),
+        focus_border=focus_border, **kw,
+    )
+
+
+def make_ctk_entry(parent, app=None, textvariable=None, width=0, height=36, show=None,
+                   font_size=13, corner_radius=10, border_color=None):
+    """Tạo ô nhập bo góc CustomTkinter. Trả về (outer_widget, inner_tk_entry) để tương thích 100%."""
+    ent_bg = getattr(app, "entry_bg", "#15151B")
+    ent_fg = getattr(app, "entry_fg", "#FFFFFF")
+    accent = getattr(app, "btn_color", "#00ADB5")
+    div_col = border_color or getattr(app, "divider_color", ent_bg)
+    if not CTK_AVAILABLE:
+        kw_tk = {"font": ctk_font(font_size), "fg": ent_fg, "bg": ent_bg,
+                 "relief": tk.FLAT, "bd": 3, "insertbackground": ent_fg}
+        if textvariable is not None:
+            kw_tk["textvariable"] = textvariable
+        if show:
+            kw_tk["show"] = show
+        if width:
+            kw_tk["width"] = max(8, int(width // 8))
+        e_tk = tk.Entry(parent, **kw_tk)
+        return e_tk, e_tk
+
+    sync_ctk_appearance(app or ent_bg)
+    kw = {
+        "height": height,
+        "corner_radius": corner_radius,
+        "border_width": 2,
+        "border_color": div_col,
+        "fg_color": ent_bg,
+        "text_color": ent_fg,
+        "font": ctk_font(font_size),
+    }
+    if width:
+        kw["width"] = width
+    if textvariable is not None:
+        kw["textvariable"] = textvariable
+    if show is not None:
+        kw["show"] = show
+    outer = ctk.CTkEntry(parent, **kw)
+    inner = outer._entry
+    inner._ctk_box = outer
+
+    # LƯU Ý: KHÔNG ghi đè inner.configure — CTkEntry._draw()/configure() tự gọi _entry.configure(),
+    # hook ngược sang outer.configure() sẽ tạo vòng đệ quy ~500 lần vẽ lại mỗi lần hiển thị (gây lag).
+    border_state = {"cur": div_col}
+
+    def _set_border(col):
+        if border_state["cur"] == col:
+            return
+        border_state["cur"] = col
+        try:
+            if outer.winfo_exists():
+                outer.configure(border_color=col)
+        except Exception:
+            pass
+
+    inner.bind("<FocusIn>", lambda _e: _set_border(accent), add="+")
+    inner.bind("<FocusOut>", lambda _e: _set_border(div_col), add="+")
+    return outer, inner
+
+
+def make_ctk_checkbox(parent, text, variable=None, command=None, app=None, font_size=12):
+    """Tạo checkbox bo góc hiện đại CustomTkinter."""
+    accent = getattr(app, "btn_color", "#00ADB5")
+    accent_h = getattr(app, "btn_hover", "#008B90")
+    txt_col = getattr(app, "text_white", "#FFFFFF")
+    bg_col = getattr(app, "card_color", getattr(app, "bg_color", "#1E1E24"))
+    if not CTK_AVAILABLE:
+        return tk.Checkbutton(
+            parent, text=text, variable=variable, command=command,
+            font=ctk_font(font_size), fg=txt_col, bg=bg_col,
+            activebackground=bg_col, activeforeground=txt_col,
+            selectcolor=bg_col, bd=0, highlightthickness=0, cursor="hand2",
+        )
+    sync_ctk_appearance(bg_col)
+    return CCheckBox(
+        parent, text=text, variable=variable, command=command,
+        font=ctk_font(font_size), text_color=txt_col,
+        fg_color=accent, hover_color=accent_h,
+        border_color=getattr(app, "text_gray", "#6B7280"),
+        focus_border=accent,
+    )
+
+
+def build_main_window_ctk(self, E, app_font, menu_ready=True):
+    """Dựng header + 2 card + status bar bằng CustomTkinter. Trả về True nếu thành công."""
+    if not CTK_AVAILABLE:
+        return False
+
+    sync_ctk_appearance(self)
+    F = lambda size, weight="normal", slant="roman": ctk.CTkFont(family=app_font, size=size, weight=weight, slant=slant)
+
+    card = self.card_color
+    accent, accent_h = self.btn_color, self.btn_hover
+    txt, txt_gray = self.text_white, self.text_gray
+    ent_bg, ent_fg = self.entry_bg, self.entry_fg
+    focus_border = "#0F172A" if _is_light(card) else "#FFFFFF"
+    purple, purple_h = "#5B2C8E", "#7B3FA8"
+    on_accent = "#FFFFFF" if not _is_light(accent) else "#0F172A"
+
+    def btn(parent, text, command, fg=None, hover=None, width=0, height=34, font=None, **kw):
+        return KbButton(
+            parent, text=text, command=command, width=width, height=height,
+            corner_radius=10, fg_color=fg or accent, hover_color=hover or accent_h,
+            text_color=on_accent if (fg or accent) == accent else "#FFFFFF",
+            font=font or F(13, "bold"), focus_border=focus_border, **kw)
+
+    # ---- Header ----
+    header = CLabel(self, text=_("P2P REMOTE DESKTOP"), font=F(24, "bold"), text_color=accent)
+    header.pack(pady=(14, 0))
+    subheader = CLabel(self, text=_("Điều khiển trực tuyến máy tính bằng HWID"),
+                       font=F(12, slant="italic"), text_color=txt_gray)
+    subheader.pack(pady=(0, 10))
+
+    # ---- Status bar (pack trước để luôn nằm dưới cùng) ----
+    status_bar = CFrame(self, fg_color=ent_bg, corner_radius=0, height=28)
+    status_bar.pack(side=tk.BOTTOM, fill=tk.X)
+    self.lbl_status = CLabel(status_bar, textvariable=self.status_var, font=F(11, slant="italic"),
+                             text_color="#8A8A9A", anchor="w")
+    self.lbl_status.pack(fill=tk.X, padx=14, pady=3)
+
+    # ---- Container 2 card ----
+    container = CFrame(self, fg_color="transparent", corner_radius=0)
+    self._main_container = container
+    container.pack(fill=tk.BOTH, expand=True, padx=18, pady=(0, 12))
+    container.grid_columnconfigure(0, weight=1, uniform="cards")
+    container.grid_columnconfigure(1, weight=1, uniform="cards")
+    container.grid_rowconfigure(0, weight=1)
+
+    left = CFrame(container, fg_color=card, corner_radius=16)
+    right = CFrame(container, fg_color=card, corner_radius=16)
+    left.grid(row=0, column=0, sticky="nsew", padx=(0, 7))
+    right.grid(row=0, column=1, sticky="nsew", padx=(7, 0))
+    self._left_panel, self._right_panel = left, right
+
+    def caption(parent, text):
+        CLabel(parent, text=text, font=F(12), text_color=txt_gray,
+               anchor="w", height=18).pack(anchor=tk.W, padx=18, pady=(4, 0))
+
+    def value_row(parent):
+        row = CFrame(parent, fg_color=ent_bg, corner_radius=10, height=40)
+        row.pack(fill=tk.X, padx=18, pady=(2, 4))
+        row.pack_propagate(False)
+        return row
+
+    def small_btn(row, text, cmd, tip):
+        b = btn(row, text, cmd, width=36, height=30, font=F(14, "bold"))
+        b.pack(side=tk.RIGHT, padx=(0, 5), pady=5)
+        _SafeToolTip(b, tip)
+        return b
+
+    # ======== LEFT: CHO PHÉP ĐIỀU KHIỂN ========
+    CLabel(left, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color=accent,
+           height=24).pack(pady=(10, 4))
+
+    caption(left, _("Mã ID của bạn:"))
+    id_row = value_row(left)
+    self._id_frame = id_row
+    copy_id_btn = small_btn(id_row, E("📋"), lambda: self.copy_to_clipboard(self.my_id_formatted), _("Sao chép"))
+    self.my_id_label = CLabel(id_row, text=self.my_id_formatted, font=F(20, "bold"), text_color=txt)
+    self.my_id_label.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(12, 0))
+
+    caption(left, _("Mật khẩu kết nối:"))
+    pass_row = value_row(left)
+    self._pass_frame = pass_row
+    copy_pass_btn = small_btn(pass_row, E("📋"), lambda: self.copy_to_clipboard(self.my_password), _("Sao chép"))
+    refresh_btn = small_btn(pass_row, "↻", self.refresh_password, _("Đổi mật khẩu"))
+    self.my_pass_label = CLabel(pass_row, text=self.my_password, font=F(20, "bold"), text_color=txt)
+    self.my_pass_label.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(12, 0))
+
+    saved_list_btn = btn(left, E(_("📁 Danh sách máy tính đã lưu")), self.show_saved_computers_dialog,
+                         fg=purple, hover=purple_h, height=34)
+    saved_list_btn.pack(side=tk.BOTTOM, padx=18, fill=tk.X, pady=(0, 12))
+
+    copy_all_btn = btn(left, E(_("📋 Sao chép cả ID & Mật khẩu")), self.copy_id_and_password, height=34)
+    copy_all_btn.pack(side=tk.TOP, padx=18, fill=tk.X, pady=(4, 0))
+
+    self.fixed_pass_indicator = CLabel(left, text="", font=F(11, slant="italic"), text_color="#2ECC71",
+                                       anchor="w", height=38)
+    self.fixed_pass_indicator.pack(side=tk.TOP, anchor=tk.W, padx=20, pady=(8, 0))
+    self.update_fixed_password_indicator()
+
+    # ======== RIGHT: ĐIỀU KHIỂN ĐỐI TÁC ========
+    CLabel(right, text=_("ĐIỀU KHIỂN ĐỐI TÁC"), font=F(15, "bold"), text_color=accent,
+           height=24).pack(pady=(10, 4))
+
+    def entry(parent, var, show=None):
+        e, inner = make_ctk_entry(parent, app=self, textvariable=var, height=40, show=show,
+                                  font_size=20, corner_radius=10, border_color=ent_bg)
+        e.pack(fill=tk.X, padx=18, pady=(2, 4))
+        return e, inner
+
+    caption(right, _("Nhập ID đối tác:"))
+    self._entry_p_id_ctk, self.entry_p_id = entry(right, self.partner_id_var)
+    caption(right, _("Nhập Mật khẩu đối tác:"))
+    self._entry_p_pass_ctk, self.entry_p_pass = entry(right, self.partner_pass_var, show="*")
+
+    # Focus lần đầu vào ô mật khẩu → bôi đen toàn bộ để gõ/dán thay thế
+    _focus = {"had": False}
+
+    def _p_pass_in(_e):
+        if not _focus["had"]:
+            _focus["had"] = True
+            try:
+                self.entry_p_pass.after(1, lambda: self.entry_p_pass.select_range(0, tk.END)
+                                        if self.entry_p_pass.winfo_exists() else None)
+            except Exception:
+                pass
+
+    self.entry_p_pass.bind("<FocusIn>", _p_pass_in, add="+")
+    self.entry_p_pass.bind("<FocusOut>", lambda _e: _focus.update(had=False), add="+")
+    for e in (self.entry_p_id, self.entry_p_pass):
+        e.bind("<Return>", lambda event: self.click_connect())
+        e.bind("<KP_Enter>", lambda event: self.click_connect())
+
+    lan_btn = btn(right, E(_("📡 Máy tính mạng LAN & VPN")), self.show_lan_computers_dialog,
+                  fg=purple, hover=purple_h, height=34)
+    lan_btn.pack(side=tk.BOTTOM, padx=18, fill=tk.X, pady=(0, 12))
+
+    paste_all_btn = btn(right, E(_("📋 Dán cả ID & Mật khẩu")), self.paste_id_and_password, height=34)
+    paste_all_btn.pack(side=tk.TOP, padx=18, fill=tk.X, pady=(4, 0))
+
+    btn_container = CFrame(right, fg_color="transparent", corner_radius=0)
+    btn_container.pack(side=tk.TOP, fill=tk.X, padx=18, pady=(8, 0))
+    self.connect_btn = btn(btn_container, _("KẾT NỐI (CONNECT)"), self.click_connect, height=38,
+                           font=F(14, "bold"))
+    self.add_partner_btn = btn(btn_container, E("➕"), self.add_current_partner_to_saved,
+                               fg="#007ACC", hover="#005A9E", width=52, height=38, font=F(16, "bold"))
+    self.add_partner_btn.pack(side=tk.RIGHT, padx=(8, 0))
+    self.connect_btn.pack(side=tk.LEFT, fill=tk.X, expand=True)
+    _SafeToolTip(self.add_partner_btn, _("Thêm máy tính"))
+
+    self.make_context_menu(self.entry_p_id)
+    self.make_context_menu(self.entry_p_pass, replace_on_paste=True)
+
+    from gui.components import setup_panel_keyboard_nav
+    setup_panel_keyboard_nav(
+        self,
+        [self.entry_p_id, self.entry_p_pass, paste_all_btn, self.connect_btn, self.add_partner_btn,
+         lan_btn, copy_id_btn, refresh_btn, copy_pass_btn, copy_all_btn, saved_list_btn],
+        default_focus=self.entry_p_id,
+    )
+
+    if not self.is_headless:
+        self.setup_tray_icon()
+    return True
+
+
+def build_host_window_ctk(self, E, app_font):
+    """Dựng giao diện Host-Only / QuickSupport bằng CustomTkinter (bo góc, gọn đẹp)."""
+    if not CTK_AVAILABLE:
+        return False
+
+    sync_ctk_appearance(self)
+    is_qs = bool(getattr(self, "is_quicksupport", False))
+    F = lambda size, weight="normal", slant="roman": ctk.CTkFont(family=app_font, size=size, weight=weight, slant=slant)
+
+    card = self.card_color
+    accent, accent_h = self.btn_color, self.btn_hover
+    txt, txt_gray = self.text_white, self.text_gray
+    ent_bg = self.entry_bg
+    focus_border = "#0F172A" if _is_light(card) else "#FFFFFF"
+    purple, purple_h = "#5B2C8E", "#7B3FA8"
+    on_accent = "#FFFFFF" if not _is_light(accent) else "#0F172A"
+
+    def btn(parent, text, command, fg=None, hover=None, width=0, height=34, font=None, **kw):
+        return KbButton(
+            parent, text=text, command=command, width=width, height=height,
+            corner_radius=10, fg_color=fg or accent, hover_color=hover or accent_h,
+            text_color=on_accent if (fg or accent) == accent else "#FFFFFF",
+            font=font or F(13, "bold"), focus_border=focus_border, **kw)
+
+    # ---- Status bar ----
+    status_bar = CFrame(self, fg_color=ent_bg, corner_radius=0, height=28)
+    status_bar.pack(side=tk.BOTTOM, fill=tk.X)
+    status_bar.pack_propagate(False)
+    self.lbl_status_dot = CLabel(status_bar, text="●", font=F(13, "bold"), text_color="#F39C12")
+    self.lbl_status_dot.pack(side=tk.LEFT, padx=(12, 5), pady=2)
+    self.lbl_status = CLabel(status_bar, textvariable=self.status_var, font=F(11, slant="italic"),
+                             text_color="#8A8A9A", anchor="w")
+    self.lbl_status.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 12), pady=2)
+
+    # ---- Header ----
+    header_text = _("EASY QUICKSUPPORT") if is_qs else _("P2P REMOTE HOST")
+    header = CLabel(self, text=header_text, font=F(22, "bold"), text_color=accent)
+    header.pack(fill=tk.X, padx=18, pady=(12, 2 if is_qs else 10))
+    self.header_label = header
+
+    if is_qs:
+        CLabel(
+            self,
+            text=_("Hỗ trợ từ xa tức thì — Đóng cửa sổ để kết thúc phiên"),
+            font=F(11, slant="italic"),
+            text_color=txt_gray,
+        ).pack(fill=tk.X, padx=18, pady=(0, 8))
+
+    # ---- Card chính ----
+    panel = CFrame(self, fg_color=card, corner_radius=16)
+    self._left_panel = panel
+    panel.pack(fill=tk.X, expand=False, padx=18, pady=(0, 10))
+
+    CLabel(panel, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color=accent,
+           height=24).pack(fill=tk.X, pady=(12, 6))
+
+    def caption(text):
+        CLabel(panel, text=text, font=F(12), text_color=txt_gray,
+               anchor="w", height=18).pack(fill=tk.X, anchor=tk.W, padx=18, pady=(4, 0))
+
+    def value_row():
+        r = CFrame(panel, fg_color=ent_bg, corner_radius=10, height=40)
+        r.pack(fill=tk.X, padx=18, pady=(2, 6))
+        r.pack_propagate(False)
+        return r
+
+    def small_btn(row, text, cmd, tip):
+        b = btn(row, text, cmd, width=36, height=30, font=F(14, "bold"))
+        b.pack(side=tk.RIGHT, padx=(0, 5), pady=5)
+        _SafeToolTip(b, tip)
+        return b
+
+    caption(_("ID của bạn:") if is_qs else _("Mã ID của bạn:"))
+    id_frame = value_row()
+    self._id_frame = id_frame
+    copy_id_btn = small_btn(id_frame, E("📋"), lambda: self.copy_to_clipboard(self.my_id_formatted), _("Sao chép"))
+    self.my_id_label = CLabel(id_frame, text=self.my_id_formatted, font=F(20, "bold"), text_color=txt)
+    self.my_id_label.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(12, 0))
+
+    caption(_("Mật khẩu tạm thời:") if is_qs else _("Mật khẩu kết nối:"))
+    pass_frame = value_row()
+    self._pass_frame = pass_frame
+    copy_pass_btn = small_btn(pass_frame, E("📋"), lambda: self.copy_to_clipboard(self.my_password), _("Sao chép"))
+    refresh_btn = small_btn(pass_frame, "↻", self.refresh_password, _("Đổi mật khẩu"))
+    self.my_pass_label = CLabel(pass_frame, text=self.my_password, font=F(20, "bold"), text_color=txt)
+    self.my_pass_label.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(12, 0))
+
+    self.fixed_pass_indicator = CLabel(panel, text="", font=F(11, slant="italic"), text_color="#2ECC71", anchor="w")
+    if not is_qs:
+        self.fixed_pass_indicator.pack(fill=tk.X, anchor=tk.W, padx=18, pady=(0, 2))
+        self.update_fixed_password_indicator()
+
+    copy_all_btn = btn(panel, E(_("📋 Sao chép cả ID & Mật khẩu")), self.copy_id_and_password, height=36)
+    copy_all_btn.pack(side=tk.TOP, padx=18, fill=tk.X, pady=(4, 14 if is_qs else 8))
+
+    nav_widgets = [copy_all_btn]
+    if not is_qs:
+        fixed_btn = btn(panel, _("Cài mật khẩu cố định..."), self.open_set_fixed_password_dialog,
+                        fg=purple, hover=purple_h, height=34)
+        fixed_btn.pack(side=tk.TOP, padx=18, fill=tk.X, pady=(0, 10))
+
+        startup_chk = make_ctk_checkbox(
+            panel, text=_("Chạy khi mở máy (Run on Startup)"),
+            variable=self.startup_var, command=self.toggle_startup,
+            app=self, font_size=12,
+        )
+        startup_chk.pack(fill=tk.X, anchor=tk.W, padx=18, pady=(0, 14))
+        nav_widgets.extend([fixed_btn, startup_chk])
+
+    nav_widgets.extend([copy_id_btn, refresh_btn, copy_pass_btn])
+    from gui.components import setup_panel_keyboard_nav
+    setup_panel_keyboard_nav(self, nav_widgets, default_focus=copy_all_btn)
+
+    # Khung hiển thị phiên đang điều khiển trực tiếp (ẩn cho đến khi có client kết nối)
+    self._qs_session_frame = CFrame(self, fg_color=card, corner_radius=14, border_width=2, border_color="#2ECC71")
+    self._qs_session_lbl = CLabel(
+        self._qs_session_frame, text="", font=F(12, "bold"),
+        text_color="#2ECC71", wraplength=320, justify=tk.CENTER,
+    )
+    self._qs_session_lbl.pack(fill=tk.X, padx=14, pady=(10, 6))
+    self._qs_disconnect_btn = btn(
+        self._qs_session_frame, E(_("❌ Kết thúc phiên hỗ trợ")),
+        lambda: self.disconnect_all_active_clients(rotate_password=True) if hasattr(self, "disconnect_all_active_clients") else None,
+        fg="#D9534F", hover="#C9302C", height=34,
+    )
+    self._qs_disconnect_btn.pack(fill=tk.X, padx=18, pady=(0, 12))
+
+    class _HostUiStub:
+        def config(self, **kwargs):
+            return None
+        def index(self, *args, **kwargs):
+            return 0
+        def icursor(self, *args, **kwargs):
+            return None
+        def bind(self, *args, **kwargs):
+            return None
+        def pack(self, *args, **kwargs):
+            return None
+
+    _stub = _HostUiStub()
+    self.entry_p_id = _stub
+    self.entry_p_pass = _stub
+    self.connect_btn = _stub
+    self.add_partner_btn = _stub
+    self._right_panel = None
+
+    if not self.is_headless:
+        if not is_qs:
+            self.setup_tray_icon()
+        if hasattr(self, "adjust_host_window_size"):
+            self.adjust_host_window_size()
+    return True

@@ -8,7 +8,7 @@ import queue
 import threading
 import xml.etree.ElementTree as ET
 import tkinter as tk
-from tkinter import messagebox
+from tkinter import ttk, messagebox
 
 from core.i18n import _
 from core.host import encrypt_text, decrypt_text
@@ -493,59 +493,68 @@ class SavedListMixin:
             self._wake_saved_status_workers()
             return
             
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, make_ctk_entry, center_toplevel_96dpi
         dialog = tk.Toplevel(self)
         dialog.withdraw()  # Ẩn ngay khi khởi tạo để tránh bị nháy ở góc trên bên trái màn hình
         self.saved_computers_dialog = dialog
         dialog.title(_("Danh sách Máy tính"))
-        dialog.resizable(False, False)
+        dialog.resizable(True, True)
         dialog.configure(bg=self.bg_color)
         dialog.transient(self)
 
         # Center dialog
         dialog.update_idletasks()
-        w = 480
-        h = 400
+        w = 500
+        h = 440
         x = self.winfo_x() + (self.winfo_width() - w) // 2
         y = self.winfo_y() + (self.winfo_height() - h) // 2
         dialog.geometry(f"{w}x{h}+{x}+{y}")
+        dialog.minsize(440, 380)
 
         # Top title
-        lbl_title = tk.Label(dialog, text=_("DANH SÁCH MÁY TÍNH ĐÃ LƯU"), font=(APP_FONT_NAME, 12, "bold"), fg=self.btn_color, bg=self.bg_color)
-        lbl_title.pack(pady=(15, 10))
+        lbl_title = make_ctk_label(dialog, text=_("DANH SÁCH MÁY TÍNH ĐÃ LƯU"), app=self, fg=self.btn_color,
+                                   bg_fallback=self.bg_color, font_size=17, bold=True)
+        lbl_title.pack(pady=(14, 8))
 
-        # Thanh Tìm kiếm
-        search_frame = tk.Frame(dialog, bg=self.bg_color)
-        search_frame.pack(fill=tk.X, padx=20, pady=(0, 10))
-        
-        search_inner = tk.Frame(search_frame, bg="#2A2A3D", highlightthickness=1, highlightbackground=self.divider_color)
+        # Thanh Tìm kiếm bo góc
+        search_frame = make_ctk_card(dialog, app=self, fg_color="transparent", corner_radius=0)
+        search_frame.pack(fill=tk.X, padx=18, pady=(0, 8))
+
+        search_inner = make_ctk_card(search_frame, app=self, fg_color=self.entry_bg, corner_radius=12,
+                                     border_width=2, border_color=self.divider_color, height=38)
         search_inner.pack(fill=tk.X)
-        
-        lbl_search_icon = tk.Label(search_inner, text=E("🔍"), font=EMOJI_FONT, fg=self.text_gray, bg="#2A2A3D")
-        lbl_search_icon.pack(side=tk.LEFT, padx=(8, 5), pady=4)
-        
+        search_inner.pack_propagate(False)
+
+        lbl_search_icon = make_ctk_label(search_inner, text=E("🔍"), app=self, fg=self.text_gray,
+                                         bg_fallback=self.entry_bg, font_size=14)
+        lbl_search_icon.pack(side=tk.LEFT, padx=(12, 6))
+
         search_var = tk.StringVar()
-        entry_search = tk.Entry(search_inner, textvariable=search_var, font=(APP_FONT_NAME, 9), fg=self.text_white, bg="#2A2A3D", bd=0, insertbackground=self.text_white)
-        entry_search.pack(side=tk.LEFT, fill=tk.X, expand=True, pady=4, padx=(0, 8))
-        
+        entry_search = tk.Entry(
+            search_inner, textvariable=search_var, font=(APP_FONT_NAME, 10),
+            fg=self.entry_fg, bg=self.entry_bg, bd=0, highlightthickness=0, insertbackground=self.entry_fg
+        )
+        entry_search.pack(side=tk.LEFT, fill=tk.X, expand=True, pady=6, padx=(0, 12))
+
         # Thiết lập Placeholder chuyên nghiệp
         entry_search.insert(0, _("Tìm kiếm theo tên hoặc ID..."))
         entry_search.configure(fg=self.text_gray)
-        
+
         def on_focus_in(event):
             search_inner.configure(highlightbackground=self.btn_color)
             if entry_search.get() == _("Tìm kiếm theo tên hoặc ID..."):
                 entry_search.delete(0, tk.END)
-                entry_search.configure(fg=self.text_white)
-                
+                entry_search.configure(fg=self.entry_fg)
+
         def on_focus_out(event):
             search_inner.configure(highlightbackground=self.divider_color)
             if entry_search.get() == "":
                 entry_search.insert(0, _("Tìm kiếm theo tên hoặc ID..."))
                 entry_search.configure(fg=self.text_gray)
-                
+
         entry_search.bind("<FocusIn>", on_focus_in)
         entry_search.bind("<FocusOut>", on_focus_out)
-        
+
         def on_search_change(*args):
             val = search_var.get()
             if val == _("Tìm kiếm theo tên hoặc ID..."):
@@ -557,7 +566,7 @@ class SavedListMixin:
                 except Exception:
                     pass
             dialog._search_job = dialog.after(180, refresh_list)
-            
+
         search_var.trace_add("write", on_search_change)
 
         def load_computers():
@@ -566,21 +575,21 @@ class SavedListMixin:
         def save_computers(lst):
             self.save_saved_computers(lst)
 
-        # Container for the list (Sẽ pack ở cuối cùng sau khi đã pack bottom_frame để tránh bị đè/cắt nút)
-        list_container = tk.Frame(
-            dialog, bg=self.card_color,
-            highlightthickness=2, highlightbackground=self.bg_color, highlightcolor=self.btn_color
+        # Container bo góc cho danh sách (pack ở cuối sau bottom_frame để không bị đè)
+        list_container = make_ctk_card(
+            dialog, app=self, fg_color=self.card_color, corner_radius=14,
+            border_width=2, border_color=self.divider_color
         )
 
         # Canvas & Scrollbar for scrollable area
         canvas = tk.Canvas(list_container, bg=self.card_color, highlightthickness=0, takefocus=1)
-        scrollbar = tk.Scrollbar(list_container, orient=tk.VERTICAL, command=canvas.yview, takefocus=0)
+        scrollbar = ttk.Scrollbar(list_container, orient=tk.VERTICAL, command=canvas.yview, takefocus=0)
         scrollable_frame = tk.Frame(canvas, bg=self.card_color)
         dialog._kb_selected = None
         dialog._default_kb_focus = canvas
 
         canvas.bind("<FocusIn>", lambda e: list_container.config(highlightbackground=self.btn_color) if e.widget is canvas else None)
-        canvas.bind("<FocusOut>", lambda e: list_container.config(highlightbackground=self.bg_color) if e.widget is canvas else None)
+        canvas.bind("<FocusOut>", lambda e: list_container.config(highlightbackground=self.divider_color) if e.widget is canvas else None)
 
         scrollable_frame.bind(
             "<Configure>",
@@ -596,8 +605,8 @@ class SavedListMixin:
         )
         canvas.configure(yscrollcommand=scrollbar.set)
 
-        canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(10, 0), pady=10)
-        scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+        canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(10, 0), pady=8)
+        scrollbar.pack(side=tk.RIGHT, fill=tk.Y, padx=(0, 6), pady=8)
 
         # Mouse wheel support
         def _on_mousewheel(event):
@@ -871,20 +880,16 @@ class SavedListMixin:
             rn_win.transient(dialog)
             rn_win.grab_set()
 
-            rn_win.update_idletasks()
-            rw, rh = 300, 160
-            rx = dialog.winfo_x() + (dialog.winfo_width() - rw) // 2
-            ry = dialog.winfo_y() + (dialog.winfo_height() - rh) // 2
-            rn_win.geometry(f"{rw}x{rh}+{rx}+{ry}")
-            rn_win.deiconify()
+            card_rn = make_ctk_card(rn_win, app=self, corner_radius=14)
+            card_rn.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
             display_group = old_group_name if old_group_name else _("Chưa phân nhóm")
-            lbl = tk.Label(rn_win, text=_("Nhập tên mới cho nhóm:") + f"\n({display_group})", font=(APP_FONT_NAME, 9), fg=self.text_white, bg=self.bg_color)
-            lbl.pack(pady=(15, 10))
+            make_ctk_label(card_rn, text=_("Nhập tên mới cho nhóm:") + f"\n({display_group})",
+                           app=self, fg=self.text_white, font_size=13, justify=tk.CENTER).pack(pady=(14, 8), padx=16)
 
             entry_var = tk.StringVar(value=old_group_name)
-            entry = tk.Entry(rn_win, textvariable=entry_var, font=(APP_FONT_NAME, 10), fg=self.entry_fg, bg=self.entry_bg, relief=tk.FLAT, bd=3, insertbackground=self.text_white)
-            entry.pack(fill=tk.X, padx=20, pady=(0, 15))
+            entry_box, entry = make_ctk_entry(card_rn, app=self, textvariable=entry_var, height=36, font_size=13)
+            entry_box.pack(fill=tk.X, padx=18, pady=(0, 12))
             entry.focus()
             entry.select_range(0, tk.END)
 
@@ -904,14 +909,18 @@ class SavedListMixin:
                     refresh_list()
                 rn_win.destroy()
 
-            btn_frame = tk.Frame(rn_win, bg=self.bg_color)
-            btn_frame.pack(fill=tk.X, padx=20)
-            
-            btn_save = tk.Button(btn_frame, text=_("Lưu"), font=(APP_FONT_NAME, 9, "bold"), fg=self.text_white, bg=self.btn_color, activebackground=self.btn_hover, relief=tk.FLAT, bd=0, padx=15, pady=5, cursor="hand2", command=do_rename)
+            btn_frame = make_ctk_card(card_rn, app=self, fg_color="transparent", corner_radius=0)
+            btn_frame.pack(fill=tk.X, padx=18, pady=(0, 14))
+
+            btn_save = make_ctk_button(btn_frame, _("Lưu"), do_rename, app=self, height=34)
             btn_save.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
-            
-            btn_cancel = tk.Button(btn_frame, text=_("Hủy"), font=(APP_FONT_NAME, 9, "bold"), fg=self.btn_cancel_fg, bg=self.btn_cancel_bg, activebackground="#2A2A35", relief=tk.FLAT, bd=0, padx=15, pady=5, cursor="hand2", command=rn_win.destroy)
+
+            btn_cancel = make_ctk_button(btn_frame, _("Hủy"), rn_win.destroy, app=self,
+                                         fg=self.btn_cancel_bg, hover="#4B5563", text_color=self.btn_cancel_fg, height=34)
             btn_cancel.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(4, 0))
+
+            center_toplevel_96dpi(rn_win, dialog, 340, 190)
+            rn_win.deiconify()
 
             setup_dialog_keyboard(
                 rn_win,
@@ -920,6 +929,7 @@ class SavedListMixin:
                 default_focus=entry,
                 parent=dialog,
                 restore_focus_to=canvas,
+                nav_widgets=[entry, btn_save, btn_cancel],
                 accent_color=self.btn_color,
             )
 
@@ -1370,9 +1380,9 @@ class SavedListMixin:
                 
             reorder_list(preserve_top_px=saved_scroll_px)
 
-        # Bottom buttons panel
-        bottom_frame = tk.Frame(dialog, bg=self.bg_color)
-        bottom_frame.pack(fill=tk.X, padx=20, pady=(10, 15))
+        # Bottom buttons panel (neo dưới đáy trước khi pack list_container)
+        bottom_frame = make_ctk_card(dialog, app=self, fg_color="transparent", corner_radius=0)
+        bottom_frame.pack(side=tk.BOTTOM, fill=tk.X, padx=18, pady=(8, 14))
 
         def open_add_dialog():
             self.open_add_computer_dialog_with_vals("", "", parent_win=dialog, on_save=refresh_list)
@@ -1391,37 +1401,31 @@ class SavedListMixin:
                     if dialog.winfo_exists():
                         btn_refresh.config(
                             state="normal", text=E(_("🔄 Làm mới")),
-                            fg=self.text_white, bg="#2ECC71",
+                            fg="#FFFFFF", bg="#2ECC71",
                             cursor="hand2"
                         )
                         
             btn_refresh.config(state="disabled", text=E(_("🔄 Làm mới (30s)")), bg="#2A2A35", fg="#8A8A9A", cursor="arrow")
             update_timer()
 
-        btn_add = tk.Button(
-            bottom_frame, text=_("+ Thêm Mới"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.text_white, bg=self.btn_color, activebackground=self.btn_hover,
-            relief=tk.FLAT, bd=0, pady=6, cursor="hand2", command=open_add_dialog
-        )
-        btn_add.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 3))
+        btn_add = make_ctk_button(bottom_frame, _("+ Thêm Mới"), open_add_dialog, app=self, height=36)
+        btn_add.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
 
-        btn_refresh = tk.Button(
-            bottom_frame, text=E(_("🔄 Làm mới")), font=EMOJI_FONT_BOLD,
-            fg=self.text_white, bg="#2ECC71", activebackground="#27AE60",
-            relief=tk.FLAT, bd=0, pady=6, cursor="hand2",
-            command=lambda: [refresh_list(force=True), start_refresh_cooldown()]
+        btn_refresh = make_ctk_button(
+            bottom_frame, E(_("🔄 Làm mới")),
+            lambda: [refresh_list(force=True), start_refresh_cooldown()],
+            app=self, fg="#2ECC71", hover="#27AE60", text_color="#FFFFFF", height=36
         )
-        btn_refresh.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=3)
+        btn_refresh.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=4)
 
-        btn_close = tk.Button(
-            bottom_frame, text=_("Đóng"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.btn_cancel_fg, bg=self.btn_cancel_bg, activebackground="#2A2A35",
-            relief=tk.FLAT, bd=0, pady=6, cursor="hand2", command=on_dialog_destroy
+        btn_close = make_ctk_button(
+            bottom_frame, _("Đóng"), on_dialog_destroy, app=self,
+            fg=self.btn_cancel_bg, hover="#4B5563", text_color=self.btn_cancel_fg, height=36
         )
-        btn_close.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(3, 0))
+        btn_close.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(4, 0))
 
         # Pack list_container sau cùng để lấp đầy phần diện tích còn lại ở giữa Search Bar và Bottom Buttons!
-        list_container.pack(fill=tk.BOTH, expand=True, padx=20, pady=5)
+        list_container.pack(fill=tk.BOTH, expand=True, padx=18, pady=4)
 
         enhance_dialog_controls(bottom_frame, accent_color=self.btn_color)
 
@@ -1458,9 +1462,10 @@ class SavedListMixin:
             fw = None
             try:
                 fw = dialog.focus_get()
+                fw = getattr(fw, "_kb_owner", fw)
             except Exception:
                 pass
-            if isinstance(fw, tk.Button):
+            if isinstance(fw, tk.Button) or hasattr(fw, "invoke"):
                 try:
                     if str(fw.cget("state")) != "disabled":
                         fw.invoke()
@@ -1493,6 +1498,7 @@ class SavedListMixin:
             cur = None
             try:
                 cur = dialog.focus_get()
+                cur = getattr(cur, "_kb_owner", cur)
             except Exception:
                 pass
             idx = (avail.index(cur) + delta) % len(avail) if cur in avail else (0 if delta > 0 else len(avail) - 1)
@@ -1502,7 +1508,7 @@ class SavedListMixin:
             return "break"
 
         def _on_left_right(delta, event):
-            w = event.widget
+            w = getattr(event.widget, "_kb_owner", event.widget)
             if w is entry_search:
                 return None
             btns = [b for b in (btn_add, btn_refresh, btn_close) if b.winfo_exists() and str(b.cget("state")) != "disabled"]
@@ -1625,57 +1631,38 @@ class SavedListMixin:
 
 
     def open_add_computer_dialog_with_vals(self, initial_id="", initial_pass="", parent_win=None, on_save=None):
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_entry, make_ctk_button, center_toplevel_96dpi
         parent = parent_win if parent_win else self
-        
+
         add_win = tk.Toplevel(parent)
-        add_win.withdraw()  # Ẩn ngay khi khởi tạo để tránh bị nháy
+        add_win.withdraw()
         add_win.title(_("Thêm Máy tính"))
         add_win.resizable(False, False)
         add_win.configure(bg=self.bg_color)
         add_win.transient(parent)
         add_win.grab_set()
 
-        # Center add window
-        add_win.update_idletasks()
-        aw = 320
-        ah = 420
-        ax = parent.winfo_x() + (parent.winfo_width() - aw) // 2
-        ay = parent.winfo_y() + (parent.winfo_height() - ah) // 2
-        add_win.geometry(f"{aw}x{ah}+{ax}+{ay}")
-        add_win.deiconify()  # Chỉ hiển thị sau khi đã tính toán căn giữa hoàn hảo!
+        card = make_ctk_card(add_win, app=self, corner_radius=14)
+        card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
-        lbl_add_title = tk.Label(add_win, text=_("THÊM MÁY TÍNH MỚI"), font=(APP_FONT_NAME, 10, "bold"), fg=self.btn_color, bg=self.bg_color)
-        lbl_add_title.pack(pady=(12, 10))
+        make_ctk_label(card, text=_("THÊM MÁY TÍNH MỚI"), app=self, fg=self.btn_color,
+                       font_size=15, bold=True).pack(pady=(12, 8))
 
-        lbl_name = tk.Label(add_win, text=_("Tên gọi gợi nhớ:"), font=(APP_FONT_NAME, 9), fg=self.text_gray, bg=self.bg_color)
-        lbl_name.pack(anchor=tk.W, padx=20)
-        entry_name = tk.Entry(add_win, font=(APP_FONT_NAME, 10), fg=self.entry_fg, bg=self.entry_bg, relief=tk.FLAT, bd=3, insertbackground=self.text_white)
-        entry_name.pack(fill=tk.X, padx=20, pady=(3, 8))
+        def _field(label_txt, init_val=""):
+            make_ctk_label(card, text=label_txt, app=self, fg=self.text_gray, font_size=12,
+                           anchor="w").pack(anchor=tk.W, padx=18)
+            box, ent = make_ctk_entry(card, app=self, height=34, font_size=13, corner_radius=9)
+            box.pack(fill=tk.X, padx=18, pady=(2, 7))
+            if init_val:
+                ent.insert(0, init_val)
+            return ent
+
+        entry_name = _field(_("Tên gọi gợi nhớ:"))
+        entry_comp_id = _field(_("ID đối tác:"), initial_id)
+        entry_comp_pass = _field(_("Mật khẩu:"), initial_pass)
+        entry_group = _field(_("Nhóm (Tùy chọn):"))
+        entry_mac = _field(_("Địa chỉ MAC (Bật nguồn WOL):"))
         entry_name.focus()
-
-        lbl_comp_id = tk.Label(add_win, text=_("ID đối tác:"), font=(APP_FONT_NAME, 9), fg=self.text_gray, bg=self.bg_color)
-        lbl_comp_id.pack(anchor=tk.W, padx=20)
-        entry_comp_id = tk.Entry(add_win, font=(APP_FONT_NAME, 10), fg=self.entry_fg, bg=self.entry_bg, relief=tk.FLAT, bd=3, insertbackground=self.text_white)
-        entry_comp_id.pack(fill=tk.X, padx=20, pady=(3, 8))
-        if initial_id:
-            entry_comp_id.insert(0, initial_id)
-
-        lbl_comp_pass = tk.Label(add_win, text=_("Mật khẩu:"), font=(APP_FONT_NAME, 9), fg=self.text_gray, bg=self.bg_color)
-        lbl_comp_pass.pack(anchor=tk.W, padx=20)
-        entry_comp_pass = tk.Entry(add_win, font=(APP_FONT_NAME, 10), fg=self.entry_fg, bg=self.entry_bg, relief=tk.FLAT, bd=3, insertbackground=self.text_white)
-        entry_comp_pass.pack(fill=tk.X, padx=20, pady=(3, 8))
-        if initial_pass:
-            entry_comp_pass.insert(0, initial_pass)
-
-        lbl_group = tk.Label(add_win, text=_("Nhóm (Tùy chọn):"), font=(APP_FONT_NAME, 9), fg=self.text_gray, bg=self.bg_color)
-        lbl_group.pack(anchor=tk.W, padx=20)
-        entry_group = tk.Entry(add_win, font=(APP_FONT_NAME, 10), fg=self.entry_fg, bg=self.entry_bg, relief=tk.FLAT, bd=3, insertbackground=self.text_white)
-        entry_group.pack(fill=tk.X, padx=20, pady=(3, 8))
-
-        lbl_mac = tk.Label(add_win, text=_("Địa chỉ MAC (Bật nguồn WOL):"), font=(APP_FONT_NAME, 9), fg=self.text_gray, bg=self.bg_color)
-        lbl_mac.pack(anchor=tk.W, padx=20)
-        entry_mac = tk.Entry(add_win, font=(APP_FONT_NAME, 10), fg=self.entry_fg, bg=self.entry_bg, relief=tk.FLAT, bd=3, insertbackground=self.text_white)
-        entry_mac.pack(fill=tk.X, padx=20, pady=(3, 12))
 
         if hasattr(self, "make_context_menu"):
             for _ent in (entry_name, entry_comp_id, entry_group, entry_mac):
@@ -1769,22 +1756,18 @@ class SavedListMixin:
                 self.show_custom_info(_("Thành công"), _("Đã lưu máy tính '{name}' vào danh sách thành công!").replace("{name}", name), parent=add_win)
             add_win.destroy()
 
-        btn_add_frame = tk.Frame(add_win, bg=self.bg_color)
-        btn_add_frame.pack(fill=tk.X, padx=20, pady=5)
+        btn_add_frame = make_ctk_card(card, app=self, fg_color="transparent", corner_radius=0)
+        btn_add_frame.pack(fill=tk.X, padx=18, pady=(6, 12))
 
-        btn_save = tk.Button(
-            btn_add_frame, text=_("Lưu lại"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.text_white, bg=self.btn_color, activebackground=self.btn_hover,
-            relief=tk.FLAT, bd=0, padx=15, pady=5, cursor="hand2", command=save_new
-        )
+        btn_save = make_ctk_button(btn_add_frame, _("Lưu lại"), save_new, app=self, height=35)
         btn_save.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
 
-        btn_cancel = tk.Button(
-            btn_add_frame, text=_("Hủy bỏ"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.btn_cancel_fg, bg=self.btn_cancel_bg, activebackground="#2A2A35",
-            relief=tk.FLAT, bd=0, padx=15, pady=5, cursor="hand2", command=add_win.destroy
-        )
+        btn_cancel = make_ctk_button(btn_add_frame, _("Hủy bỏ"), add_win.destroy, app=self,
+                                     fg=self.btn_cancel_bg, hover="#4B5563", text_color=self.btn_cancel_fg, height=35)
         btn_cancel.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(4, 0))
+
+        center_toplevel_96dpi(add_win, parent, 360, 435)
+        add_win.deiconify()
 
         setup_dialog_keyboard(
             add_win,
@@ -1799,58 +1782,38 @@ class SavedListMixin:
 
 
     def open_edit_computer_dialog(self, item, parent_win, on_save):
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_entry, make_ctk_button, center_toplevel_96dpi
         parent = parent_win
-        
+
         edit_win = tk.Toplevel(parent)
-        edit_win.withdraw()  # Ẩn ngay khi khởi tạo để tránh bị nháy
+        edit_win.withdraw()
         edit_win.title(_("Sửa thông tin"))
         edit_win.resizable(False, False)
         edit_win.configure(bg=self.bg_color)
         edit_win.transient(parent)
         edit_win.grab_set()
 
-        # Center edit window
-        edit_win.update_idletasks()
-        ew = 320
-        eh = 420
-        ex = parent.winfo_x() + (parent.winfo_width() - ew) // 2
-        ey = parent.winfo_y() + (parent.winfo_height() - eh) // 2
-        edit_win.geometry(f"{ew}x{eh}+{ex}+{ey}")
-        edit_win.deiconify()  # Chỉ hiển thị sau khi đã tính toán căn giữa hoàn hảo!
+        card = make_ctk_card(edit_win, app=self, corner_radius=14)
+        card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
-        lbl_edit_title = tk.Label(edit_win, text=_("CẬP NHẬT THÔNG TIN"), font=(APP_FONT_NAME, 10, "bold"), fg=self.btn_color, bg=self.bg_color)
-        lbl_edit_title.pack(pady=(12, 10))
+        make_ctk_label(card, text=_("CẬP NHẬT THÔNG TIN"), app=self, fg=self.btn_color,
+                       font_size=15, bold=True).pack(pady=(12, 8))
 
-        lbl_name = tk.Label(edit_win, text=_("Tên gọi gợi nhớ:"), font=(APP_FONT_NAME, 9), fg=self.text_gray, bg=self.bg_color)
-        lbl_name.pack(anchor=tk.W, padx=20)
-        entry_name = tk.Entry(edit_win, font=(APP_FONT_NAME, 10), fg=self.entry_fg, bg=self.entry_bg, relief=tk.FLAT, bd=3, insertbackground=self.text_white)
-        entry_name.pack(fill=tk.X, padx=20, pady=(3, 8))
-        entry_name.insert(0, item["name"])
+        def _efield(label_txt, init_val=""):
+            make_ctk_label(card, text=label_txt, app=self, fg=self.text_gray, font_size=12,
+                           anchor="w").pack(anchor=tk.W, padx=18)
+            box, ent = make_ctk_entry(card, app=self, height=34, font_size=13, corner_radius=9)
+            box.pack(fill=tk.X, padx=18, pady=(2, 7))
+            if init_val:
+                ent.insert(0, init_val)
+            return ent
+
+        entry_name = _efield(_("Tên gọi gợi nhớ:"), item["name"])
+        entry_comp_id = _efield(_("ID đối tác:"), item["id"])
+        entry_comp_pass = _efield(_("Mật khẩu mới:"), item["password"])
+        entry_group = _efield(_("Nhóm (Tùy chọn):"), item.get("group", ""))
+        entry_mac = _efield(_("Địa chỉ MAC (Bật nguồn WOL):"), item.get("mac", ""))
         entry_name.focus()
-
-        lbl_comp_id = tk.Label(edit_win, text=_("ID đối tác:"), font=(APP_FONT_NAME, 9), fg=self.text_gray, bg=self.bg_color)
-        lbl_comp_id.pack(anchor=tk.W, padx=20)
-        entry_comp_id = tk.Entry(edit_win, font=(APP_FONT_NAME, 10), fg=self.entry_fg, bg=self.entry_bg, relief=tk.FLAT, bd=3, insertbackground=self.text_white)
-        entry_comp_id.pack(fill=tk.X, padx=20, pady=(3, 8))
-        entry_comp_id.insert(0, item["id"])
-
-        lbl_comp_pass = tk.Label(edit_win, text=_("Mật khẩu mới:"), font=(APP_FONT_NAME, 9), fg=self.text_gray, bg=self.bg_color)
-        lbl_comp_pass.pack(anchor=tk.W, padx=20)
-        entry_comp_pass = tk.Entry(edit_win, font=(APP_FONT_NAME, 10), fg=self.entry_fg, bg=self.entry_bg, relief=tk.FLAT, bd=3, insertbackground=self.text_white)
-        entry_comp_pass.pack(fill=tk.X, padx=20, pady=(3, 8))
-        entry_comp_pass.insert(0, item["password"])
-
-        lbl_group = tk.Label(edit_win, text=_("Nhóm (Tùy chọn):"), font=(APP_FONT_NAME, 9), fg=self.text_gray, bg=self.bg_color)
-        lbl_group.pack(anchor=tk.W, padx=20)
-        entry_group = tk.Entry(edit_win, font=(APP_FONT_NAME, 10), fg=self.entry_fg, bg=self.entry_bg, relief=tk.FLAT, bd=3, insertbackground=self.text_white)
-        entry_group.pack(fill=tk.X, padx=20, pady=(3, 8))
-        entry_group.insert(0, item.get("group", ""))
-
-        lbl_mac = tk.Label(edit_win, text=_("Địa chỉ MAC (Bật nguồn WOL):"), font=(APP_FONT_NAME, 9), fg=self.text_gray, bg=self.bg_color)
-        lbl_mac.pack(anchor=tk.W, padx=20)
-        entry_mac = tk.Entry(edit_win, font=(APP_FONT_NAME, 10), fg=self.entry_fg, bg=self.entry_bg, relief=tk.FLAT, bd=3, insertbackground=self.text_white)
-        entry_mac.pack(fill=tk.X, padx=20, pady=(3, 12))
-        entry_mac.insert(0, item.get("mac", ""))
 
         if hasattr(self, "make_context_menu"):
             for _ent in (entry_name, entry_comp_id, entry_group, entry_mac):
@@ -1932,22 +1895,18 @@ class SavedListMixin:
             else:
                 self.show_custom_error(_("Lỗi"), _("Không tìm thấy máy tính tương ứng để sửa!"), parent=edit_win)
 
-        btn_edit_frame = tk.Frame(edit_win, bg=self.bg_color)
-        btn_edit_frame.pack(fill=tk.X, padx=20, pady=5)
+        btn_edit_frame = make_ctk_card(card, app=self, fg_color="transparent", corner_radius=0)
+        btn_edit_frame.pack(fill=tk.X, padx=18, pady=(6, 12))
 
-        btn_save = tk.Button(
-            btn_edit_frame, text=_("Lưu lại"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.text_white, bg=self.btn_color, activebackground=self.btn_hover,
-            relief=tk.FLAT, bd=0, padx=15, pady=5, cursor="hand2", command=save_edit
-        )
+        btn_save = make_ctk_button(btn_edit_frame, _("Lưu lại"), save_edit, app=self, height=35)
         btn_save.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
 
-        btn_cancel = tk.Button(
-            btn_edit_frame, text=_("Hủy bỏ"), font=(APP_FONT_NAME, 9, "bold"),
-            fg=self.btn_cancel_fg, bg=self.btn_cancel_bg, activebackground="#2A2A35",
-            relief=tk.FLAT, bd=0, padx=15, pady=5, cursor="hand2", command=edit_win.destroy
-        )
+        btn_cancel = make_ctk_button(btn_edit_frame, _("Hủy bỏ"), edit_win.destroy, app=self,
+                                     fg=self.btn_cancel_bg, hover="#4B5563", text_color=self.btn_cancel_fg, height=35)
         btn_cancel.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(4, 0))
+
+        center_toplevel_96dpi(edit_win, parent, 360, 435)
+        edit_win.deiconify()
 
         setup_dialog_keyboard(
             edit_win,

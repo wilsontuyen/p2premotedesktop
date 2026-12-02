@@ -192,6 +192,23 @@ def setup_host_ui(self):
     menubar.add_cascade(label=_("Help"), menu=help_menu)
     self.config(menu=menubar)
 
+    try:
+        from gui.ctk_ui import CTK_AVAILABLE, build_host_window_ctk
+    except Exception:
+        CTK_AVAILABLE = False
+    if CTK_AVAILABLE:
+        _before = set(self.winfo_children())
+        try:
+            if build_host_window_ctk(self, E, APP_FONT_NAME):
+                return
+        except Exception as _ctk_err:
+            print(f"[Host UI] CustomTkinter lỗi, dùng giao diện cũ: {type(_ctk_err).__name__}: {_ctk_err}")
+            for _w in set(self.winfo_children()) - _before:
+                try:
+                    _w.destroy()
+                except Exception:
+                    pass
+
     status_bar = tk.Frame(self, bg=self.entry_bg, height=28)
     status_bar.pack(side=tk.BOTTOM, fill=tk.X)
     status_bar.pack_propagate(False)

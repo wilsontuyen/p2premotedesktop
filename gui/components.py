@@ -376,6 +376,7 @@ def setup_dialog_keyboard(
         cur = None
         try:
             cur = dialog.focus_get()
+            cur = getattr(cur, "_kb_owner", cur)
         except Exception:
             pass
         if cur in ctrls:
@@ -389,10 +390,11 @@ def setup_dialog_keyboard(
         w = None
         try:
             w = dialog.focus_get()
+            w = getattr(w, "_kb_owner", w)
         except Exception:
             pass
         if w is not None:
-            if isinstance(w, (tk.Button, ttk.Button)):
+            if isinstance(w, (tk.Button, ttk.Button)) or hasattr(w, "invoke"):
                 try:
                     if str(w.cget("state")) != "disabled":
                         w.invoke()
@@ -542,18 +544,23 @@ def setup_panel_keyboard_nav(root_win, ordered_widgets, default_focus=None):
         return "break"
 
     for w in ordered_widgets:
-        try:
-            w.bind("<Down>", lambda e, cw=w: _step(cw, 1))
-            w.bind("<Up>", lambda e, cw=w: _step(cw, -1))
-            w.bind("<Tab>", lambda e, cw=w: _step(cw, 1))
-            w.bind("<Shift-Tab>", lambda e, cw=w: _step(cw, -1))
-            if sys.platform != "win32":
-                w.bind("<ISO_Left_Tab>", lambda e, cw=w: _step(cw, -1))
-            if not isinstance(w, (tk.Entry, ttk.Entry)):
-                w.bind("<Right>", lambda e, cw=w: _step(cw, 1))
-                w.bind("<Left>", lambda e, cw=w: _step(cw, -1))
-        except Exception:
-            pass
+        targets = [w]
+        sub_c = getattr(w, "_canvas", None)
+        if sub_c is not None:
+            targets.append(sub_c)
+        for tw in targets:
+            try:
+                tw.bind("<Down>", lambda e, cw=w: _step(cw, 1))
+                tw.bind("<Up>", lambda e, cw=w: _step(cw, -1))
+                tw.bind("<Tab>", lambda e, cw=w: _step(cw, 1))
+                tw.bind("<Shift-Tab>", lambda e, cw=w: _step(cw, -1))
+                if sys.platform != "win32":
+                    tw.bind("<ISO_Left_Tab>", lambda e, cw=w: _step(cw, -1))
+                if not isinstance(w, (tk.Entry, ttk.Entry)):
+                    tw.bind("<Right>", lambda e, cw=w: _step(cw, 1))
+                    tw.bind("<Left>", lambda e, cw=w: _step(cw, -1))
+            except Exception:
+                pass
 
     init_w = default_focus or (ordered_widgets[0] if ordered_widgets else None)
     if init_w is not None:
@@ -1256,7 +1263,14 @@ class ConfirmDialog(tk.Toplevel):
         super().__init__(parent)
         self.title(title)
         self.resizable(False, False)
-        self.configure(bg="#1E1E24")
+        bg_col = getattr(parent, "bg_color", "#1E1E24")
+        card_col = getattr(parent, "card_color", "#2A2A35")
+        txt_col = getattr(parent, "text_white", "#FFFFFF")
+        accent = getattr(parent, "btn_color", "#00ADB5")
+        accent_h = getattr(parent, "btn_hover", "#008B90")
+        canc_bg = getattr(parent, "btn_cancel_bg", "#3A3A4A")
+        canc_fg = getattr(parent, "btn_cancel_fg", "#FFFFFF")
+        self.configure(bg=bg_col)
         
         try:
             icon_path = os.path.join(app_dir, "app_icon.png")
@@ -1267,27 +1281,14 @@ class ConfirmDialog(tk.Toplevel):
         except Exception:
             pass
             
-        # Thiết lập thuộc tính Modal & Topmost
         self.attributes("-topmost", True)
-        # Chỉ liên kết transient nếu cửa sổ cha đang hiển thị, nếu không hộp thoại sẽ bị ẩn theo cha.
         if parent and parent.state() != "withdrawn":
             self.transient(parent)
         else:
-            # Ép hiển thị vì nếu parent ẩn, Toplevel có thể bị ẩn theo mặc định
             self.deiconify()
             self.lift()
             self.focus_force()
-        # Bỏ grab_set() để tránh xung đột Focus & Event routing trên một số hệ thống Windows
-        
-        lbl_title = tk.Label(self, text=title.upper(), font=(_DIALOG_FONT, 11, "bold"), fg="#00ADB5", bg="#1E1E24")
-        lbl_title.pack(pady=(15, 10), padx=20, anchor=tk.W)
-        
-        lbl_msg = tk.Label(self, text=message, font=(_DIALOG_FONT, 9), fg="#FFFFFF", bg="#1E1E24", justify=tk.LEFT, wraplength=380)
-        lbl_msg.pack(pady=(0, 15), padx=20, anchor=tk.W)
-        
-        btn_frame = tk.Frame(self, bg="#1E1E24")
-        btn_frame.pack(fill=tk.X, padx=20, pady=(0, 15), side=tk.BOTTOM)
-        
+
         self.decision_made = False
         self.on_yes_cb = on_yes
         self.on_no_cb = on_no
@@ -1303,20 +1304,47 @@ class ConfirmDialog(tk.Toplevel):
             self.destroy()
             if self.on_no_cb:
                 self.on_no_cb()
-                
-        btn_yes = tk.Button(
-            btn_frame, text=_("Đồng ý (Yes)"), font=(_DIALOG_FONT, 9, "bold"),
-            fg="#FFFFFF", bg="#00ADB5", activeforeground="#FFFFFF", activebackground="#008B90",
-            relief=tk.FLAT, bd=0, padx=15, pady=6, cursor="hand2", command=_yes
-        )
-        btn_yes.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 5))
-        
-        btn_no = tk.Button(
-            btn_frame, text=_("Bỏ qua (No)"), font=(_DIALOG_FONT, 9, "bold"),
-            fg="#FFFFFF", bg="#3A3A4A", activeforeground="#FFFFFF", activebackground="#2A2A35",
-            relief=tk.FLAT, bd=0, padx=15, pady=6, cursor="hand2", command=_no
-        )
-        btn_no.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(5, 0))
+
+        try:
+            from gui.ctk_ui import CTK_AVAILABLE, CFrame, CLabel, ctk_font, make_ctk_button, sync_ctk_appearance
+        except Exception:
+            CTK_AVAILABLE = False
+
+        if CTK_AVAILABLE:
+            sync_ctk_appearance(card_col)
+            card = CFrame(self, fg_color=card_col, corner_radius=14)
+            card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
+            CLabel(card, text=title.upper(), font=ctk_font(15, "bold"), text_color=accent, anchor="w").pack(
+                pady=(14, 6), padx=18, anchor=tk.W
+            )
+            CLabel(card, text=message, font=ctk_font(13), text_color=txt_col, justify=tk.LEFT,
+                   wraplength=370, anchor="w").pack(pady=(0, 14), padx=18, anchor=tk.W)
+            btn_frame = CFrame(card, fg_color="transparent", corner_radius=0)
+            btn_frame.pack(fill=tk.X, padx=18, pady=(0, 14), side=tk.BOTTOM)
+            btn_yes = make_ctk_button(btn_frame, _("Đồng ý (Yes)"), _yes, app=parent, fg=accent, hover=accent_h, height=34)
+            btn_yes.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 5))
+            btn_no = make_ctk_button(btn_frame, _("Bỏ qua (No)"), _no, app=parent, fg=canc_bg, hover="#4B5563",
+                                     text_color=canc_fg, height=34)
+            btn_no.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(5, 0))
+        else:
+            lbl_title = tk.Label(self, text=title.upper(), font=(_DIALOG_FONT, 11, "bold"), fg=accent, bg=bg_col)
+            lbl_title.pack(pady=(15, 10), padx=20, anchor=tk.W)
+            lbl_msg = tk.Label(self, text=message, font=(_DIALOG_FONT, 9), fg=txt_col, bg=bg_col, justify=tk.LEFT, wraplength=380)
+            lbl_msg.pack(pady=(0, 15), padx=20, anchor=tk.W)
+            btn_frame = tk.Frame(self, bg=bg_col)
+            btn_frame.pack(fill=tk.X, padx=20, pady=(0, 15), side=tk.BOTTOM)
+            btn_yes = tk.Button(
+                btn_frame, text=_("Đồng ý (Yes)"), font=(_DIALOG_FONT, 9, "bold"),
+                fg="#FFFFFF", bg=accent, activeforeground="#FFFFFF", activebackground=accent_h,
+                relief=tk.FLAT, bd=0, padx=15, pady=6, cursor="hand2", command=_yes
+            )
+            btn_yes.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 5))
+            btn_no = tk.Button(
+                btn_frame, text=_("Bỏ qua (No)"), font=(_DIALOG_FONT, 9, "bold"),
+                fg=canc_fg, bg=canc_bg, activeforeground="#FFFFFF", activebackground="#2A2A35",
+                relief=tk.FLAT, bd=0, padx=15, pady=6, cursor="hand2", command=_no
+            )
+            btn_no.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(5, 0))
         
         self.protocol("WM_DELETE_WINDOW", _no)
         setup_dialog_keyboard(
@@ -1326,29 +1354,30 @@ class ConfirmDialog(tk.Toplevel):
             default_focus=btn_yes,
             parent=parent,
             nav_widgets=[btn_yes, btn_no],
-            accent_color="#00ADB5",
+            accent_color=accent,
         )
         
-        self.update_idletasks()
-        dialog_w = 420
-        dialog_h = 160
-        
-        parent_x = parent.winfo_x()
-        parent_y = parent.winfo_y()
-        parent_w = parent.winfo_width()
-        parent_h = parent.winfo_height()
-        
-        x = parent_x + (parent_w - dialog_w) // 2
-        y = parent_y + (parent_h - dialog_h) // 2
-        self.geometry(f"{dialog_w}x{dialog_h}+{x}+{y}")
+        try:
+            from gui.ctk_ui import center_toplevel_96dpi
+            center_toplevel_96dpi(self, parent, 430, 175)
+        except Exception:
+            self.update_idletasks()
+            self.geometry("430x175")
 
 class InfoDialog(tk.Toplevel):
     def __init__(self, parent, title, message, button_text=None, show_cancel=False, cancel_text=None, on_ok=None, on_cancel=None, auto_close_sec=None):
         super().__init__(parent)
-        self.withdraw()  # Ẩn tạm thời để tránh nháy
+        self.withdraw()
         self.title(title)
         self.resizable(False, False)
-        self.configure(bg="#1E1E24")
+        bg_col = getattr(parent, "bg_color", "#1E1E24")
+        card_col = getattr(parent, "card_color", "#2A2A35")
+        txt_col = getattr(parent, "text_white", "#FFFFFF")
+        accent = getattr(parent, "btn_color", "#00ADB5")
+        accent_h = getattr(parent, "btn_hover", "#008B90")
+        canc_bg = getattr(parent, "btn_cancel_bg", "#3A3A4A")
+        canc_fg = getattr(parent, "btn_cancel_fg", "#FFFFFF")
+        self.configure(bg=bg_col)
         
         try:
             icon_path = os.path.join(app_dir, "app_icon.png")
@@ -1365,16 +1394,7 @@ class InfoDialog(tk.Toplevel):
         else:
             self.lift()
             self.focus_force()
-        
-        lbl_title = tk.Label(self, text=title.upper(), font=(_DIALOG_FONT, 11, "bold"), fg="#00ADB5", bg="#1E1E24")
-        lbl_title.pack(pady=(15, 10), padx=20, anchor=tk.W)
-        
-        lbl_msg = tk.Label(self, text=message, font=(_DIALOG_FONT, 9), fg="#FFFFFF", bg="#1E1E24", justify=tk.LEFT, wraplength=440)
-        lbl_msg.pack(pady=(0, 15), padx=20, anchor=tk.W)
-        
-        btn_frame = tk.Frame(self, bg="#1E1E24")
-        btn_frame.pack(fill=tk.X, padx=20, pady=(0, 15), side=tk.BOTTOM)
-        
+
         self._countdown_id = None
         def _ok():
             if self._countdown_id is not None:
@@ -1406,28 +1426,67 @@ class InfoDialog(tk.Toplevel):
                 
         if button_text is None:
             button_text = _("Đồng ý (OK)")
-            
-        btn_ok = tk.Button(
-            btn_frame, text=button_text, font=(_DIALOG_FONT, 9, "bold"),
-            fg="#FFFFFF", bg="#00ADB5", activeforeground="#FFFFFF", activebackground="#008B90",
-            relief=tk.FLAT, bd=0, padx=15, pady=6, cursor="hand2", command=_ok
-        )
-        btn_ok.pack(side=tk.RIGHT if not show_cancel else tk.LEFT, fill=tk.X if show_cancel else tk.NONE, expand=show_cancel, padx=(0, 5) if show_cancel else 0)
-        
-        nav_btns = [btn_ok]
-        if show_cancel:
-            if cancel_text is None:
-                cancel_text = _("Hủy (Cancel)")
-            btn_cancel = tk.Button(
-                btn_frame, text=cancel_text, font=(_DIALOG_FONT, 9, "bold"),
-                fg="#FFFFFF", bg="#3A3A4A", activeforeground="#FFFFFF", activebackground="#2A2A35",
-                relief=tk.FLAT, bd=0, padx=15, pady=6, cursor="hand2", command=_cancel
+
+        try:
+            from gui.ctk_ui import CTK_AVAILABLE, CFrame, CLabel, ctk_font, make_ctk_button, sync_ctk_appearance
+        except Exception:
+            CTK_AVAILABLE = False
+
+        nav_btns = []
+        if CTK_AVAILABLE:
+            sync_ctk_appearance(card_col)
+            card = CFrame(self, fg_color=card_col, corner_radius=14)
+            card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
+            CLabel(card, text=title.upper(), font=ctk_font(15, "bold"), text_color=accent, anchor="w").pack(
+                pady=(14, 6), padx=18, anchor=tk.W
             )
-            btn_cancel.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(5, 0))
-            nav_btns.append(btn_cancel)
-            self.protocol("WM_DELETE_WINDOW", _cancel)
+            CLabel(card, text=message, font=ctk_font(13), text_color=txt_col, justify=tk.LEFT,
+                   wraplength=430, anchor="w").pack(pady=(0, 14), padx=18, anchor=tk.W)
+            btn_frame = CFrame(card, fg_color="transparent", corner_radius=0)
+            btn_frame.pack(fill=tk.X, padx=18, pady=(0, 14), side=tk.BOTTOM)
+            btn_ok = make_ctk_button(btn_frame, button_text, _ok, app=parent, fg=accent, hover=accent_h,
+                                     width=120 if not show_cancel else 0, height=34)
+            btn_ok.pack(side=tk.RIGHT if not show_cancel else tk.LEFT,
+                        fill=tk.X if show_cancel else tk.NONE, expand=show_cancel,
+                        padx=(0, 5) if show_cancel else 0)
+            nav_btns.append(btn_ok)
+            if show_cancel:
+                if cancel_text is None:
+                    cancel_text = _("Hủy (Cancel)")
+                btn_cancel = make_ctk_button(btn_frame, cancel_text, _cancel, app=parent, fg=canc_bg,
+                                             hover="#4B5563", text_color=canc_fg, height=34)
+                btn_cancel.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(5, 0))
+                nav_btns.append(btn_cancel)
+                self.protocol("WM_DELETE_WINDOW", _cancel)
+            else:
+                self.protocol("WM_DELETE_WINDOW", _ok)
         else:
-            self.protocol("WM_DELETE_WINDOW", _ok)
+            lbl_title = tk.Label(self, text=title.upper(), font=(_DIALOG_FONT, 11, "bold"), fg=accent, bg=bg_col)
+            lbl_title.pack(pady=(15, 10), padx=20, anchor=tk.W)
+            lbl_msg = tk.Label(self, text=message, font=(_DIALOG_FONT, 9), fg=txt_col, bg=bg_col, justify=tk.LEFT, wraplength=440)
+            lbl_msg.pack(pady=(0, 15), padx=20, anchor=tk.W)
+            btn_frame = tk.Frame(self, bg=bg_col)
+            btn_frame.pack(fill=tk.X, padx=20, pady=(0, 15), side=tk.BOTTOM)
+            btn_ok = tk.Button(
+                btn_frame, text=button_text, font=(_DIALOG_FONT, 9, "bold"),
+                fg="#FFFFFF", bg=accent, activeforeground="#FFFFFF", activebackground=accent_h,
+                relief=tk.FLAT, bd=0, padx=15, pady=6, cursor="hand2", command=_ok
+            )
+            btn_ok.pack(side=tk.RIGHT if not show_cancel else tk.LEFT, fill=tk.X if show_cancel else tk.NONE, expand=show_cancel, padx=(0, 5) if show_cancel else 0)
+            nav_btns.append(btn_ok)
+            if show_cancel:
+                if cancel_text is None:
+                    cancel_text = _("Hủy (Cancel)")
+                btn_cancel = tk.Button(
+                    btn_frame, text=cancel_text, font=(_DIALOG_FONT, 9, "bold"),
+                    fg=canc_fg, bg=canc_bg, activeforeground="#FFFFFF", activebackground="#2A2A35",
+                    relief=tk.FLAT, bd=0, padx=15, pady=6, cursor="hand2", command=_cancel
+                )
+                btn_cancel.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(5, 0))
+                nav_btns.append(btn_cancel)
+                self.protocol("WM_DELETE_WINDOW", _cancel)
+            else:
+                self.protocol("WM_DELETE_WINDOW", _ok)
 
         setup_dialog_keyboard(
             self,
@@ -1436,7 +1495,7 @@ class InfoDialog(tk.Toplevel):
             default_focus=btn_ok,
             parent=parent,
             nav_widgets=nav_btns,
-            accent_color="#00ADB5",
+            accent_color=accent,
         )
 
         if auto_close_sec is not None and auto_close_sec > 0:
@@ -1453,25 +1512,14 @@ class InfoDialog(tk.Toplevel):
                     _ok()
             update_countdown(auto_close_sec)
         
-        self.update_idletasks()
-        # Tính toán chiều cao tự động dựa trên nội dung
-        req_height = self.winfo_reqheight()
-        dialog_w = 480
-        dialog_h = max(160, req_height + 20)
-        
-        if parent:
-            parent_x = parent.winfo_x()
-            parent_y = parent.winfo_y()
-            parent_w = parent.winfo_width()
-            parent_h = parent.winfo_height()
+        try:
+            from gui.ctk_ui import center_toplevel_96dpi
+            center_toplevel_96dpi(self, parent, 480, 175)
+        except Exception:
+            self.update_idletasks()
+            self.geometry("480x175")
             
-            x = parent_x + (parent_w - dialog_w) // 2
-            y = parent_y + (parent_h - dialog_h) // 2
-            self.geometry(f"{dialog_w}x{dialog_h}+{x}+{y}")
-        else:
-            self.geometry(f"{dialog_w}x{dialog_h}")
-            
-        self.deiconify() # Hiển thị sau khi set geometry
+        self.deiconify()
 
 
 class ToolTip(object):

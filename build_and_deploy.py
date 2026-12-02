@@ -220,6 +220,7 @@ def main():
     nuitka_cmd = (
         f'"{python_path}" -m nuitka --standalone --windows-console-mode=disable --enable-plugin=tk-inter '
         f'--assume-yes-for-downloads '
+        f'--include-package=customtkinter --include-package-data=customtkinter --include-module=gui.ctk_ui '
         f'--windows-icon-from-ico=app_icon.ico --nofollow-import-to=pygame.tests,unittest,sqlite3 --include-module=cv2 --include-module=numpy --include-module=psutil --include-module=ntsecuritycon --include-module=dxcam --include-module=comtypes --include-module=win32com.client --include-module=pythoncom --include-module=faulthandler '
         f'--no-deployment-flag=excluded-module-usage '
         f'--windows-company-name="{company_name}" --windows-product-name="{app_product_name}" '
@@ -320,12 +321,22 @@ def main():
         MB_ICONINFORMATION = 0x00000040
         MB_SERVICE_NOTIFICATION = 0x00200000
         MB_TOPMOST = 0x00040000
-        ctypes.windll.user32.MessageBoxW(
-            0, 
-            "Đã build xong Easy Remote Desktop! Hãy kiểm tra thư mục dự án.", 
-            "Build Thành Công", 
-            MB_OK | MB_ICONINFORMATION | MB_SERVICE_NOTIFICATION | MB_TOPMOST
-        )
+        try:
+            ctypes.windll.user32.MessageBoxTimeoutW(
+                0,
+                "Đã build xong Easy Remote Desktop! Hãy kiểm tra thư mục dự án.",
+                "Build Thành Công",
+                MB_OK | MB_ICONINFORMATION | MB_SERVICE_NOTIFICATION | MB_TOPMOST,
+                0,
+                15000,
+            )
+        except Exception:
+            ctypes.windll.user32.MessageBoxW(
+                0,
+                "Đã build xong Easy Remote Desktop! Hãy kiểm tra thư mục dự án.",
+                "Build Thành Công",
+                MB_OK | MB_ICONINFORMATION | MB_SERVICE_NOTIFICATION | MB_TOPMOST,
+            )
         log("Shown success popup to user.")
     except Exception as e:
         log(f"Failed to show popup: {e}")
