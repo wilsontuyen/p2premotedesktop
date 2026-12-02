@@ -6,8 +6,8 @@ cd "$(dirname "$0")"
 ROOT="$(cd .. && pwd)"
 
 # 1. PyInstaller build (reuses build.sh)
-chmod +x build.sh
-./build.sh
+sed -i 's/\r$//' build.sh
+bash build.sh
 BIN_DIR="dist/EasyRemoteDesktop"
 [ -f "$BIN_DIR/EasyRemoteDesktop" ] || { echo "Build failed: binary not found"; exit 1; }
 
