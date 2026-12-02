@@ -28,8 +28,10 @@ from network.socket_utils import APP_KEY, send_msg
 
 if sys.platform == "darwin":
     APP_FONT_NAME = "Helvetica"
-else:
+elif sys.platform == "win32":
     APP_FONT_NAME = "Segoe UI"
+else:
+    APP_FONT_NAME = "DejaVu Sans"
 
 EMOJI_FONT = (APP_FONT_NAME, 9)
 EMOJI_FONT_BOLD = (APP_FONT_NAME, 9, "bold")
@@ -41,8 +43,8 @@ def E(text):
     import platform
     if sys.platform != "win32" or platform.release() in ["7", "8", "8.1"]:
         mapping = {
-            "📋": "❐", "📁": "≡", "📡": "⌂", "🔧": "¤",
-            "🔄": "↻", "🔍": "⌕", "➕": "+", "❌": "X",
+            "📋": "▣", "📁": "≡", "📡": "⌂", "🔧": "¤",
+            "🔄": "↻", "🔍": "⌕", "➕": "+", "❌": "✕",
         }
         for k, v in mapping.items():
             text = text.replace(k, v)

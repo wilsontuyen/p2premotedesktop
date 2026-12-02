@@ -9,8 +9,8 @@ def E(text):
     import platform
     if sys.platform != "win32" or platform.release() in ["7", "8", "8.1"]:
         mapping = {
-            "📋": "❐", "📁": "≡", "📡": "⌂", "🔧": "¤",
-            "🔄": "↻", "🔍": "⌕", "➕": "+", "❌": "X"
+            "📋": "▣", "📁": "≡", "📡": "⌂", "🔧": "¤",
+            "🔄": "↻", "🔍": "⌕", "➕": "+", "❌": "✕"
         }
         for k, v in mapping.items():
             text = text.replace(k, v)
@@ -20,7 +20,7 @@ def E(text):
 def setup_host_ui(self):
     """Minimal TeamViewer-Host / QuickSupport-style UI: ID, password, incoming session only."""
     is_qs = bool(getattr(self, "is_quicksupport", False))
-    APP_FONT_NAME = "Segoe UI" if sys.platform == "win32" else "Helvetica"
+    APP_FONT_NAME = "Segoe UI" if sys.platform == "win32" else ("Helvetica" if sys.platform == "darwin" else "DejaVu Sans")
     EMOJI_FONT_10 = (APP_FONT_NAME, 10)
     EMOJI_FONT_BOLD = (APP_FONT_NAME, 9, "bold")
 

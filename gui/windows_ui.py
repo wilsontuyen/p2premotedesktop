@@ -7,7 +7,7 @@ import time
 from core.i18n import _, get_available_languages, get_language_name
 from gui.window_icon import set_dialog_app_icon, hide_tk_from_taskbar
 
-_DIALOG_FONT = "Segoe UI" if sys.platform == "win32" else "Helvetica"
+_DIALOG_FONT = "Segoe UI" if sys.platform == "win32" else ("Helvetica" if sys.platform == "darwin" else "DejaVu Sans")
 
 
 def ui_scale(widget):
@@ -752,7 +752,7 @@ def setup_windows_ui(self):
         from gui.host_ui import setup_host_ui
         setup_host_ui(self)
         return
-    APP_FONT_NAME = "Segoe UI" if sys.platform == "win32" else "Helvetica"
+    APP_FONT_NAME = "Segoe UI" if sys.platform == "win32" else ("Helvetica" if sys.platform == "darwin" else "DejaVu Sans")
     EMOJI_FONT_10 = (APP_FONT_NAME, 10)
     EMOJI_FONT_BOLD = (APP_FONT_NAME, 9, "bold")
     EMOJI_FONT = (APP_FONT_NAME, 9)

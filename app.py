@@ -1,11 +1,84 @@
 import sys
+import os
 if sys.platform == "darwin":
     APP_FONT_NAME = "Helvetica"
-else:
+elif sys.platform == "win32":
     APP_FONT_NAME = "Segoe UI"
+else:
+    APP_FONT_NAME = "DejaVu Sans"
+
+
+def _preload_linux_ctk_fonts():
+    """Cài đặt sẵn CustomTkinter_shapes_font.otf vào fontconfig TRƯỚC KHI nạp tkinter trên Linux.
+    Nếu không nạp trước khi khởi tạo Tk/Xft, CustomTkinter vẽ chữ 'B'/'C' ở 4 góc bo tròn."""
+    if not sys.platform.startswith("linux"):
+        return
+    if "--headless" in sys.argv or "--clipboard-agent" in sys.argv:
+        return
+    try:
+        import shutil
+        import subprocess
+        candidates = []
+        if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+            candidates.append(os.path.join(sys._MEIPASS, "customtkinter", "assets", "fonts"))
+        exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+        candidates.append(os.path.join(exe_dir, "app_internal", "customtkinter", "assets", "fonts"))
+        try:
+            import importlib.util
+            spec = importlib.util.find_spec("customtkinter")
+            if spec and spec.origin:
+                candidates.append(os.path.join(os.path.dirname(spec.origin), "assets", "fonts"))
+        except Exception:
+            pass
+
+        src_dir = next((d for d in candidates if os.path.isdir(d)), None)
+        if not src_dir:
+            return
+
+        font_files = [
+            os.path.join(src_dir, "CustomTkinter_shapes_font.otf"),
+            os.path.join(src_dir, "Roboto", "Roboto-Regular.ttf"),
+            os.path.join(src_dir, "Roboto", "Roboto-Medium.ttf"),
+        ]
+        home = os.path.expanduser("~")
+        target_dirs = [
+            os.path.join(home, ".local", "share", "fonts"),
+            os.path.join(home, ".fonts"),
+        ]
+        copied_any = False
+        for tdir in target_dirs:
+            try:
+                os.makedirs(tdir, exist_ok=True)
+                for fp in font_files:
+                    if not os.path.isfile(fp):
+                        continue
+                    dst = os.path.join(tdir, os.path.basename(fp))
+                    if (not os.path.isfile(dst)) or (os.path.getsize(dst) != os.path.getsize(fp)):
+                        shutil.copy2(fp, dst)
+                        copied_any = True
+            except Exception:
+                pass
+
+        marker = os.path.join(target_dirs[0], ".erd_ctk_fonts_cached_v1")
+        if copied_any or not os.path.isfile(marker):
+            try:
+                subprocess.run(
+                    ["fc-cache", "-f", target_dirs[0], target_dirs[1]],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=8,
+                )
+                with open(marker, "w", encoding="utf-8") as mf:
+                    mf.write("ok\n")
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
+_preload_linux_ctk_fonts()
 
 import traceback
-import os
 try:
     from utils.logger import get_log_filepath, migrate_legacy_logs, ensure_utf8_bom, install_crash_handlers, open_timestamped_log
     migrate_legacy_logs()
@@ -52,8 +125,8 @@ def E(text):
         return text
     if sys.platform != "win32" or platform.release() in ["7", "8", "8.1"]:
         mapping = {
-            "📋": "❐", "📁": "≡", "📡": "⌂", "🔧": "¤",
-            "🔄": "↻", "🔍": "⌕", "➕": "+", "❌": "X"
+            "📋": "▣", "📁": "≡", "📡": "⌂", "🔧": "¤",
+            "🔄": "↻", "🔍": "⌕", "➕": "+", "❌": "✕"
         }
         for k, v in mapping.items():
             text = text.replace(k, v)

@@ -3,7 +3,7 @@ from tkinter import ttk
 import os
 import time
 import sys
-_DIALOG_FONT = "Segoe UI" if sys.platform == "win32" else "Helvetica"
+_DIALOG_FONT = "Segoe UI" if sys.platform == "win32" else ("Helvetica" if sys.platform == "darwin" else "DejaVu Sans")
 from utils.logger import log_debug, log_overwrite_conflict
 from core.i18n import _
 

@@ -44,6 +44,14 @@ sudo mkdir -p $INSTALL_DIR
 sudo cp -r * $INSTALL_DIR/
 sudo chmod +x $INSTALL_DIR/EasyRemoteDesktop
 
+# Install CustomTkinter shapes & Roboto fonts system-wide for crisp antialiased rounded corners
+if [ -d "$INSTALL_DIR/app_internal/customtkinter/assets/fonts" ]; then
+    sudo mkdir -p /usr/local/share/fonts/customtkinter
+    sudo cp -f "$INSTALL_DIR/app_internal/customtkinter/assets/fonts/"*.otf /usr/local/share/fonts/customtkinter/ 2>/dev/null || true
+    sudo cp -f "$INSTALL_DIR/app_internal/customtkinter/assets/fonts/Roboto/"*.ttf /usr/local/share/fonts/customtkinter/ 2>/dev/null || true
+    sudo fc-cache -f /usr/local/share/fonts/customtkinter 2>/dev/null || true
+fi
+
 ACTUAL_USER=${SUDO_USER:-$USER}
 
 # Setup /dev/uinput for keyboard input at GDM lock screen

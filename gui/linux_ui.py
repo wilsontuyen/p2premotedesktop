@@ -9,8 +9,8 @@ def E(text):
     import platform
     if sys.platform != "win32" or platform.release() in ["7", "8", "8.1"]:
         mapping = {
-            "📋": "❐", "📁": "≡", "📡": "⌂", "🔧": "¤",
-            "🔄": "↻", "🔍": "⌕", "➕": "+", "❌": "X"
+            "📋": "▣", "📁": "≡", "📡": "⌂", "🔧": "¤",
+            "🔄": "↻", "🔍": "⌕", "➕": "+", "❌": "✕"
         }
         for k, v in mapping.items():
             text = text.replace(k, v)
@@ -21,7 +21,7 @@ def setup_linux_ui(self):
         from gui.host_ui import setup_host_ui
         setup_host_ui(self)
         return
-    APP_FONT_NAME = "Segoe UI" if sys.platform == "win32" else "Helvetica"
+    APP_FONT_NAME = "Segoe UI" if sys.platform == "win32" else ("Helvetica" if sys.platform == "darwin" else "DejaVu Sans")
     EMOJI_FONT_10 = (APP_FONT_NAME, 10)
     EMOJI_FONT_BOLD = (APP_FONT_NAME, 9, "bold")
     EMOJI_FONT = (APP_FONT_NAME, 9)
@@ -115,22 +115,42 @@ def setup_linux_ui(self):
             bind_flat_button_keyboard(lbl, (lbl,), orig_bg, active_bg, cmd, parent_bg=parent["bg"])
             return lbl
 
-        # Setup Window Menu Bar
-        menubar = tk.Menu(self)
+        # Setup Window Menu Bar (themed to match dark/light app palette on Linux)
+        def _style_linux_menu(m):
+            try:
+                c = str(self.btn_color or "#00ADB5").lstrip("#")
+                lum = (0.299 * int(c[0:2], 16) + 0.587 * int(c[2:4], 16) + 0.114 * int(c[4:6], 16)) if len(c) == 6 else 100
+                act_fg = "#0F172A" if lum > 160 else "#FFFFFF"
+                m.configure(
+                    bg=self.card_color,
+                    fg=self.text_white,
+                    activebackground=self.btn_color,
+                    activeforeground=act_fg,
+                    selectcolor=self.btn_color,
+                    bd=0,
+                    relief=tk.FLAT,
+                    activeborderwidth=0,
+                    font=(APP_FONT_NAME, 10),
+                )
+            except Exception:
+                pass
+            return m
+
+        menubar = _style_linux_menu(tk.Menu(self, bd=0, relief=tk.FLAT))
         
         # 1. File Menu
-        file_menu = tk.Menu(menubar, tearoff=0)
+        file_menu = _style_linux_menu(tk.Menu(menubar, tearoff=0))
         file_menu.add_command(label=_("Danh sách (Saved Computers)"), command=self.show_saved_computers_dialog)
         file_menu.add_command(label=E(_("Máy tính mạng LAN & VPN")), command=self.show_lan_computers_dialog)
         file_menu.add_separator()
         # Submenu: Nhập khẩu
-        import_menu = tk.Menu(file_menu, tearoff=0)
+        import_menu = _style_linux_menu(tk.Menu(file_menu, tearoff=0))
         import_menu.add_command(label=_("Danh sách máy tính chính"), command=self.import_saved_computers)
         import_menu.add_command(label=_("Máy tính mạng LAN & VPN"), command=self.import_lan_computers)
         file_menu.add_cascade(label=_("Nhập khẩu (Import)"), menu=import_menu)
 
         # Submenu: Xuất khẩu
-        export_menu = tk.Menu(file_menu, tearoff=0)
+        export_menu = _style_linux_menu(tk.Menu(file_menu, tearoff=0))
         export_menu.add_command(label=_("Danh sách máy tính chính"), command=self.export_saved_computers)
         export_menu.add_command(label=_("Máy tính mạng LAN & VPN"), command=self.export_lan_computers)
         file_menu.add_cascade(label=_("Xuất khẩu (Export)"), menu=export_menu)
@@ -139,10 +159,10 @@ def setup_linux_ui(self):
         menubar.add_cascade(label=_("File"), menu=file_menu)
         
         # 2. Options Menu
-        options_menu = tk.Menu(menubar, tearoff=0)
+        options_menu = _style_linux_menu(tk.Menu(menubar, tearoff=0))
 
         # Submenu: Password type
-        password_menu = tk.Menu(options_menu, tearoff=0)
+        password_menu = _style_linux_menu(tk.Menu(options_menu, tearoff=0))
         password_menu.add_radiobutton(
             label=_("4 chữ số"),
             variable=self.pass_type_var, value=_("4 chữ số"),
@@ -188,7 +208,7 @@ def setup_linux_ui(self):
         options_menu.add_separator()
         
         # Submenu: Logs
-        logs_menu = tk.Menu(options_menu, tearoff=0)
+        logs_menu = _style_linux_menu(tk.Menu(options_menu, tearoff=0))
         logs_menu.add_command(label=_("Mở thư mục Logs"), command=self.open_logs_folder)
         logs_menu.add_command(label=_("Xóa Logs..."), command=self.clear_logs_action)
         logs_menu.add_command(label=_("Xóa tệp tạm..."), command=self.clear_temp_action)
@@ -197,7 +217,7 @@ def setup_linux_ui(self):
         
         
         # Submenu: Language
-        lang_menu = tk.Menu(options_menu, tearoff=0)
+        lang_menu = _style_linux_menu(tk.Menu(options_menu, tearoff=0))
         langs = get_available_languages()
         for l in langs:
             lang_menu.add_radiobutton(label=get_language_name(l), variable=self.current_lang, value=l, command=self.change_language)
@@ -210,14 +230,14 @@ def setup_linux_ui(self):
         options_menu.add_separator()
 
         # Submenu: Image Quality Mode
-        quality_menu = tk.Menu(options_menu, tearoff=0)
+        quality_menu = _style_linux_menu(tk.Menu(options_menu, tearoff=0))
         quality_menu.add_radiobutton(label=_("Chất lượng 4K"), variable=self.quality_mode, value="quality", command=self.save_window_position)
         quality_menu.add_radiobutton(label=_("Tốc độ"), variable=self.quality_mode, value="speed", command=self.save_window_position)
         options_menu.add_cascade(label=_("Chất lượng hình ảnh"), menu=quality_menu)
         options_menu.add_separator()
 
         # Submenu: Theme
-        theme_menu = tk.Menu(options_menu, tearoff=0)
+        theme_menu = _style_linux_menu(tk.Menu(options_menu, tearoff=0))
         theme_menu.add_radiobutton(label=_("Sáng"), variable=self.current_theme, value="light", command=self.change_theme)
         theme_menu.add_radiobutton(label=_("Tối"), variable=self.current_theme, value="dark", command=self.change_theme)
         theme_menu.add_radiobutton(label=_("Xám"), variable=self.current_theme, value="gray", command=self.change_theme)
@@ -232,7 +252,7 @@ def setup_linux_ui(self):
         menubar.add_cascade(label=_("Options"), menu=options_menu)
         
         # 3. Help Menu
-        help_menu = tk.Menu(menubar, tearoff=0)
+        help_menu = _style_linux_menu(tk.Menu(menubar, tearoff=0))
         help_menu.add_command(label=_("Zalo"), command=self.open_zalo)
         help_menu.add_command(label=_("Điện thoại"), command=self.open_phone_dialog)
         help_menu.add_command(label=_("About"), command=self.show_about_dialog)

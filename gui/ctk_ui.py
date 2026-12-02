@@ -20,6 +20,154 @@ except Exception:
     CTK_AVAILABLE = False
 
 _DPI_DEACTIVATED = False
+_LINUX_SHAPES_VERIFIED = False
+_ICON_CACHE = {}
+
+
+def default_ui_font_family():
+    if sys.platform == "win32":
+        return "Segoe UI"
+    if sys.platform == "darwin":
+        return "Helvetica"
+    return "DejaVu Sans"
+
+
+def _normalize_font_family(family=None):
+    if not family:
+        return default_ui_font_family()
+    if sys.platform.startswith("linux") and family in ("Helvetica", "Segoe UI", "Arial"):
+        return "DejaVu Sans"
+    return family
+
+
+def _get_ctk_vector_icon(kind, hex_color="#FFFFFF", size=16):
+    """Vẽ icon vector sắc nét (4x supersampling LANCZOS) cho nút CustomTkinter trên Linux/macOS."""
+    if not CTK_AVAILABLE:
+        return None
+    key = (kind, str(hex_color).upper(), int(size))
+    cached = _ICON_CACHE.get(key)
+    if cached is not None:
+        return cached
+    try:
+        from PIL import Image, ImageDraw
+        c = str(hex_color or "#FFFFFF").lstrip("#")
+        rgb = (int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16), 255) if len(c) == 6 else (255, 255, 255, 255)
+        S = int(size) * 4
+        img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        w = max(5, S // 10)
+
+        if kind == "copy":
+            # 2 tờ giấy chồng lên nhau (Copy)
+            d.rounded_rectangle((S * 0.14, S * 0.10, S * 0.66, S * 0.68), radius=S * 0.08, outline=rgb, width=w)
+            d.rounded_rectangle((S * 0.32, S * 0.28, S * 0.86, S * 0.90), radius=S * 0.08, fill=(0, 0, 0, 0), outline=rgb, width=w)
+            # Xóa phần nét chồng bên trong tờ trước để nhìn tách lớp sạch sẽ
+            inner_clear = (int(S * 0.32 + w * 0.6), int(S * 0.28 + w * 0.6), int(S * 0.86 - w * 0.6), int(S * 0.90 - w * 0.6))
+            img.paste((0, 0, 0, 0), inner_clear)
+            d.rounded_rectangle((S * 0.32, S * 0.28, S * 0.86, S * 0.90), radius=S * 0.08, outline=rgb, width=w)
+        elif kind == "paste":
+            # Bảng kẹp Clipboard (Paste)
+            d.rounded_rectangle((S * 0.20, S * 0.20, S * 0.80, S * 0.90), radius=S * 0.09, outline=rgb, width=w)
+            d.rounded_rectangle((S * 0.35, S * 0.09, S * 0.65, S * 0.27), radius=S * 0.06, fill=rgb)
+            d.line((S * 0.34, S * 0.48, S * 0.66, S * 0.48), fill=rgb, width=max(4, w - 1))
+            d.line((S * 0.34, S * 0.66, S * 0.60, S * 0.66), fill=rgb, width=max(4, w - 1))
+        elif kind == "refresh":
+            # Mũi tên xoay tròn (Refresh)
+            pad = S * 0.16
+            d.arc((pad, pad, S - pad, S - pad), start=35, end=315, fill=rgb, width=w + 1)
+            # Đầu mũi tên tại góc ~315 độ (góc trên bên phải)
+            ax, ay = S * 0.78, S * 0.24
+            d.polygon([
+                (ax + S * 0.07, ay + S * 0.14),
+                (ax - S * 0.15, ay + S * 0.09),
+                (ax + S * 0.03, ay - S * 0.12),
+            ], fill=rgb)
+        elif kind == "folder":
+            # Thư mục / Danh sách máy đã lưu
+            d.polygon([
+                (S * 0.12, S * 0.24),
+                (S * 0.40, S * 0.24),
+                (S * 0.48, S * 0.34),
+                (S * 0.88, S * 0.34),
+                (S * 0.88, S * 0.82),
+                (S * 0.12, S * 0.82),
+            ], outline=rgb, width=w)
+            d.line((S * 0.12, S * 0.42, S * 0.88, S * 0.42), fill=rgb, width=max(4, w - 1))
+        elif kind == "lan":
+            # Sóng / Mạng LAN (3 node kết nối)
+            r = S * 0.09
+            top = (S * 0.50, S * 0.22)
+            bl = (S * 0.22, S * 0.76)
+            br = (S * 0.78, S * 0.76)
+            mid_y = S * 0.50
+            d.line((top[0], top[1] + r, top[0], mid_y), fill=rgb, width=w)
+            d.line((bl[0], mid_y, br[0], mid_y), fill=rgb, width=w)
+            d.line((bl[0], mid_y, bl[0], bl[1] - r), fill=rgb, width=w)
+            d.line((br[0], mid_y, br[0], br[1] - r), fill=rgb, width=w)
+            for cx, cy in (top, bl, br):
+                d.rounded_rectangle((cx - r * 1.3, cy - r, cx + r * 1.3, cy + r), radius=S * 0.04, fill=rgb)
+        elif kind == "plus":
+            d.line((S * 0.50, S * 0.20, S * 0.50, S * 0.80), fill=rgb, width=w + 2)
+            d.line((S * 0.20, S * 0.50, S * 0.80, S * 0.50), fill=rgb, width=w + 2)
+        elif kind == "close":
+            d.line((S * 0.24, S * 0.24, S * 0.76, S * 0.76), fill=rgb, width=w + 1)
+            d.line((S * 0.76, S * 0.24, S * 0.24, S * 0.76), fill=rgb, width=w + 1)
+        else:
+            return None
+
+        resample = getattr(getattr(Image, "Resampling", Image), "LANCZOS", Image.BICUBIC)
+        out = img.resize((int(size), int(size)), resample)
+        ctk_img = ctk.CTkImage(light_image=out, dark_image=out, size=(int(size), int(size)))
+        _ICON_CACHE[key] = ctk_img
+        return ctk_img
+    except Exception:
+        return None
+
+
+def _extract_linux_button_icon(text, text_color="#FFFFFF"):
+    """Trên Linux: tách ký tự emoji/ký hiệu đầu nút và đổi sang CTkImage vector sắc nét."""
+    if sys.platform == "win32" or not text or not isinstance(text, str):
+        return text, None
+    s = text.strip()
+    if not s:
+        return text, None
+    solo_map = {
+        "📋": ("copy", 16), "❐": ("copy", 16), "▣": ("copy", 16),
+        "🔄": ("refresh", 16), "↻": ("refresh", 16),
+        "➕": ("plus", 16), "+": ("plus", 16),
+        "❌": ("close", 14), "✕": ("close", 14),
+    }
+    if s in solo_map:
+        kind, sz = solo_map[s]
+        ic = _get_ctk_vector_icon(kind, text_color, sz)
+        if ic is not None:
+            return "", ic
+
+    first = s[0]
+    rest = s[1:].lstrip()
+    if not rest:
+        return text, None
+
+    kind = None
+    if first in ("📋", "❐", "▣"):
+        low = rest.lower()
+        kind = "paste" if ("dán" in low or "paste" in low) else "copy"
+    elif first in ("📁", "≡"):
+        kind = "folder"
+    elif first in ("📡", "⌂"):
+        kind = "lan"
+    elif first in ("🔄", "↻"):
+        kind = "refresh"
+    elif first in ("➕",):
+        kind = "plus"
+    elif first in ("❌", "✕"):
+        kind = "close"
+
+    if kind:
+        ic = _get_ctk_vector_icon(kind, text_color, 16)
+        if ic is not None:
+            return " " + rest, ic
+    return text, None
 
 
 def _is_light(color):
@@ -35,7 +183,7 @@ def _is_light(color):
 
 def sync_ctk_appearance(color_or_app="#1E1E24"):
     """Đồng bộ chế độ sáng/tối của CustomTkinter theo bảng màu hiện tại và tắt auto-DPI thừa."""
-    global _DPI_DEACTIVATED
+    global _DPI_DEACTIVATED, _LINUX_SHAPES_VERIFIED
     if not CTK_AVAILABLE:
         return
     if not _DPI_DEACTIVATED:
@@ -44,6 +192,25 @@ def sync_ctk_appearance(color_or_app="#1E1E24"):
         except Exception:
             pass
         _DPI_DEACTIVATED = True
+    if not _LINUX_SHAPES_VERIFIED and sys.platform.startswith("linux"):
+        try:
+            import tkinter.font as tkfont
+            from customtkinter.windows.widgets.core_rendering import DrawEngine
+            if tk._default_root is not None:
+                _LINUX_SHAPES_VERIFIED = True
+                f_test = tkfont.Font(family="CustomTkinter_shapes_font", size=-40)
+                actual_fam = (f_test.actual("family") or "").lower().replace(" ", "").replace("_", "").replace("-", "")
+                w_a = f_test.measure("A")
+                w_i = f_test.measure("I")
+                shapes_ok = ("customtkintershapesfont" in actual_fam) and (w_a > 0) and (w_i >= w_a * 0.8)
+                if not shapes_ok:
+                    DrawEngine.preferred_drawing_method = "circle_shapes"
+        except Exception:
+            try:
+                from customtkinter.windows.widgets.core_rendering import DrawEngine
+                DrawEngine.preferred_drawing_method = "circle_shapes"
+            except Exception:
+                pass
     col = color_or_app
     if not isinstance(col, str):
         col = getattr(color_or_app, "card_color", getattr(color_or_app, "bg_color", "#1E1E24"))
@@ -151,6 +318,13 @@ if CTK_AVAILABLE:
             self._normal_bc = kw.get("border_color", None)
             if "text_color_disabled" not in kw:
                 kw["text_color_disabled"] = "#9CA3AF"
+            if "image" not in kw and "text" in kw:
+                new_txt, auto_ic = _extract_linux_button_icon(kw.get("text"), kw.get("text_color", "#FFFFFF"))
+                if auto_ic is not None:
+                    kw["text"] = new_txt
+                    kw["image"] = auto_ic
+                    if new_txt:
+                        kw.setdefault("compound", "left")
             super().__init__(master, **kw)
             try:
                 self._canvas.configure(takefocus=1, highlightthickness=0)
@@ -309,9 +483,9 @@ class _SafeToolTip:
             self.tw = tk.Toplevel(self.widget)
             self.tw.wm_overrideredirect(True)
             self.tw.wm_geometry("+%d+%d" % (x, y))
-            tk.Label(self.tw, text=self.text, background="#ffffe0", relief="solid",
-                     borderwidth=1, padx=4, pady=2,
-                     font=("Segoe UI" if sys.platform == "win32" else "Helvetica", 9)).pack()
+            tk.Label(self.tw, text=self.text, background="#ffffe0", foreground="#111111", relief="solid",
+                     borderwidth=1, padx=5, pady=2,
+                     font=(default_ui_font_family(), 9)).pack()
         except Exception:
             self.tw = None
 
@@ -325,7 +499,7 @@ class _SafeToolTip:
 
 
 def ctk_font(size=13, weight="normal", slant="roman", family=None):
-    fam = family or ("Segoe UI" if sys.platform == "win32" else "Helvetica")
+    fam = _normalize_font_family(family)
     if CTK_AVAILABLE:
         return ctk.CTkFont(family=fam, size=size, weight=weight, slant=slant)
     style = []
@@ -510,9 +684,11 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
         return False
 
     sync_ctk_appearance(self)
+    app_font = _normalize_font_family(app_font)
     F = lambda size, weight="normal", slant="roman": ctk.CTkFont(family=app_font, size=size, weight=weight, slant=slant)
 
     card = self.card_color
+    div_col = getattr(self, "divider_color", "#3A3A4A")
     accent, accent_h = self.btn_color, self.btn_hover
     txt, txt_gray = self.text_white, self.text_gray
     ent_bg, ent_fg = self.entry_bg, self.entry_fg
@@ -549,18 +725,18 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
     container.grid_columnconfigure(1, weight=1, uniform="cards")
     container.grid_rowconfigure(0, weight=1)
 
-    left = CFrame(container, fg_color=card, corner_radius=16)
-    right = CFrame(container, fg_color=card, corner_radius=16)
+    left = CFrame(container, fg_color=card, corner_radius=16, border_width=1, border_color=div_col)
+    right = CFrame(container, fg_color=card, corner_radius=16, border_width=1, border_color=div_col)
     left.grid(row=0, column=0, sticky="nsew", padx=(0, 7))
     right.grid(row=0, column=1, sticky="nsew", padx=(7, 0))
     self._left_panel, self._right_panel = left, right
 
     def caption(parent, text):
         CLabel(parent, text=text, font=F(12), text_color=txt_gray,
-               anchor="w", height=18).pack(anchor=tk.W, padx=18, pady=(4, 0))
+               anchor="w", height=22).pack(anchor=tk.W, padx=18, pady=(4, 0))
 
     def value_row(parent):
-        row = CFrame(parent, fg_color=ent_bg, corner_radius=10, height=40)
+        row = CFrame(parent, fg_color=ent_bg, corner_radius=10, height=40, border_width=1, border_color=div_col)
         row.pack(fill=tk.X, padx=18, pady=(2, 4))
         row.pack_propagate(False)
         return row
@@ -573,7 +749,7 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
 
     # ======== LEFT: CHO PHÉP ĐIỀU KHIỂN ========
     CLabel(left, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color=accent,
-           height=24).pack(pady=(10, 4))
+           height=28).pack(pady=(10, 4))
 
     caption(left, _("Mã ID của bạn:"))
     id_row = value_row(left)
@@ -604,11 +780,11 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
 
     # ======== RIGHT: ĐIỀU KHIỂN ĐỐI TÁC ========
     CLabel(right, text=_("ĐIỀU KHIỂN ĐỐI TÁC"), font=F(15, "bold"), text_color=accent,
-           height=24).pack(pady=(10, 4))
+           height=28).pack(pady=(10, 4))
 
     def entry(parent, var, show=None):
         e, inner = make_ctk_entry(parent, app=self, textvariable=var, height=40, show=show,
-                                  font_size=20, corner_radius=10, border_color=ent_bg)
+                                  font_size=20, corner_radius=10, border_color=div_col)
         e.pack(fill=tk.X, padx=18, pady=(2, 4))
         return e, inner
 
@@ -675,6 +851,7 @@ def build_host_window_ctk(self, E, app_font):
 
     sync_ctk_appearance(self)
     is_qs = bool(getattr(self, "is_quicksupport", False))
+    app_font = _normalize_font_family(app_font)
     F = lambda size, weight="normal", slant="roman": ctk.CTkFont(family=app_font, size=size, weight=weight, slant=slant)
 
     card = self.card_color
