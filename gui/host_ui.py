@@ -180,6 +180,8 @@ def setup_host_ui(self):
     theme_menu.add_radiobutton(label=_("Pha lê"), variable=self.current_theme, value="crystal", command=self.change_theme)
     theme_menu.add_radiobutton(label=_("Cam"), variable=self.current_theme, value="orange", command=self.change_theme)
     theme_menu.add_radiobutton(label=_("Đỏ"), variable=self.current_theme, value="red", command=self.change_theme)
+    theme_menu.add_radiobutton(label=_("Neon"), variable=self.current_theme, value="neon", command=self.change_theme)
+    theme_menu.add_radiobutton(label=_("Mocha"), variable=self.current_theme, value="mocha", command=self.change_theme)
     theme_menu.add_separator()
     theme_menu.add_radiobutton(label=_("Tùy chỉnh"), variable=self.current_theme, value="custom", command=self.change_theme)
     options_menu.add_cascade(label=_("Giao diện"), menu=theme_menu)

@@ -950,6 +950,8 @@ def setup_windows_ui(self):
         theme_menu.add_radiobutton(label=_("Pha lê"), variable=self.current_theme, value="crystal", command=self.change_theme)
         theme_menu.add_radiobutton(label=_("Cam"), variable=self.current_theme, value="orange", command=self.change_theme)
         theme_menu.add_radiobutton(label=_("Đỏ"), variable=self.current_theme, value="red", command=self.change_theme)
+        theme_menu.add_radiobutton(label=_("Neon"), variable=self.current_theme, value="neon", command=self.change_theme)
+        theme_menu.add_radiobutton(label=_("Mocha"), variable=self.current_theme, value="mocha", command=self.change_theme)
         theme_menu.add_separator()
         theme_menu.add_radiobutton(label=_("Tùy chỉnh"), variable=self.current_theme, value="custom", command=self.change_theme)
         options_menu.add_cascade(label=_("Giao diện"), menu=theme_menu)
@@ -984,12 +986,18 @@ def setup_windows_ui(self):
                         pass
         
 
+        _cur_theme = getattr(self, "_last_applied_theme", "")
+        _is_neon = (_cur_theme == "neon")
+        _is_mocha = (_cur_theme == "mocha")
+        _hdr_fg = "#00F0FF" if _is_neon else ("#CBA6F7" if _is_mocha else self.btn_color)
+        _sub_fg = "#FF5593" if _is_neon else ("#F5B895" if _is_mocha else self.text_gray)
+
         # Header Label
-        header = tk.Label(self, text=_("P2P REMOTE DESKTOP"), font=(APP_FONT_NAME, 16, "bold"), fg=self.btn_color, bg=self.bg_color)
+        header = tk.Label(self, text=_("P2P REMOTE DESKTOP"), font=(APP_FONT_NAME, 16, "bold"), fg=_hdr_fg, bg=self.bg_color)
         header.pack(pady=(15, 5))
         
         # Sub-header
-        subheader = tk.Label(self, text=_("Điều khiển trực tuyến máy tính bằng HWID"), font=(APP_FONT_NAME, 9, "italic"), fg=self.text_gray, bg=self.bg_color)
+        subheader = tk.Label(self, text=_("Điều khiển trực tuyến máy tính bằng HWID"), font=(APP_FONT_NAME, 9, "italic"), fg=_sub_fg, bg=self.bg_color)
         subheader.pack(pady=(0, 15))
         
         # Main Panels Container
@@ -998,12 +1006,20 @@ def setup_windows_ui(self):
         container.pack(fill=tk.BOTH, expand=True, padx=20)
         
         # LEFT PANEL: Allow Remote Control
-        left_panel = tk.Frame(container, bg=self.card_color, bd=0, relief=tk.FLAT)
+        left_panel = tk.Frame(
+            container, bg=self.card_color, bd=0, relief=tk.FLAT,
+            highlightthickness=2 if _is_neon else (1 if _is_mocha else 0),
+            highlightbackground="#FF3D94" if _is_neon else ("#45475A" if _is_mocha else self.card_color),
+        )
         self._left_panel = left_panel
         left_panel.place(relx=0.0, rely=0.0, relwidth=0.47, relheight=0.92)
         
-        lbl_allow = tk.Label(left_panel, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=(APP_FONT_NAME, 11, "bold"), fg=self.btn_color, bg=self.card_color)
-        lbl_allow.pack(pady=(15, 10))
+        if _is_mocha:
+            lbl_allow = tk.Label(left_panel, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=(APP_FONT_NAME, 11, "bold"), fg="#11111B", bg="#FAB387", pady=8)
+            lbl_allow.pack(fill=tk.X, pady=(0, 10))
+        else:
+            lbl_allow = tk.Label(left_panel, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=(APP_FONT_NAME, 11, "bold"), fg="#FF4D99" if _is_neon else self.btn_color, bg=self.card_color)
+            lbl_allow.pack(pady=(15, 10))
         
         lbl_id = tk.Label(left_panel, text=_("Mã ID của bạn:"), font=(APP_FONT_NAME, 9), fg=self.text_gray, bg=self.card_color)
         lbl_id.pack(anchor=tk.W, padx=20)
@@ -1055,12 +1071,20 @@ def setup_windows_ui(self):
         self.update_fixed_password_indicator()
         
         # RIGHT PANEL: Control Remote Computer
-        right_panel = tk.Frame(container, bg=self.card_color, bd=0, relief=tk.FLAT)
+        right_panel = tk.Frame(
+            container, bg=self.card_color, bd=0, relief=tk.FLAT,
+            highlightthickness=2 if _is_neon else (1 if _is_mocha else 0),
+            highlightbackground="#00EEFF" if _is_neon else ("#45475A" if _is_mocha else self.card_color),
+        )
         self._right_panel = right_panel
         right_panel.place(relx=0.53, rely=0.0, relwidth=0.47, relheight=0.92)
         
-        lbl_control = tk.Label(right_panel, text=_("ĐIỀU KHIỂN ĐỐI TÁC"), font=(APP_FONT_NAME, 11, "bold"), fg=self.btn_color, bg=self.card_color)
-        lbl_control.pack(pady=(15, 10))
+        if _is_mocha:
+            lbl_control = tk.Label(right_panel, text=_("ĐIỀU KHIỂN ĐỐI TÁC"), font=(APP_FONT_NAME, 11, "bold"), fg="#11111B", bg="#89DCEB", pady=8)
+            lbl_control.pack(fill=tk.X, pady=(0, 10))
+        else:
+            lbl_control = tk.Label(right_panel, text=_("ĐIỀU KHIỂN ĐỐI TÁC"), font=(APP_FONT_NAME, 11, "bold"), fg="#00F0FF" if _is_neon else self.btn_color, bg=self.card_color)
+            lbl_control.pack(pady=(15, 10))
         
         lbl_p_id = tk.Label(right_panel, text=_("Nhập ID đối tác:"), font=(APP_FONT_NAME, 9), fg=self.text_gray, bg=self.card_color)
         lbl_p_id.pack(anchor=tk.W, padx=20)

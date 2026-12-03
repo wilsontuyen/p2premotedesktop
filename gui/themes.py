@@ -33,6 +33,50 @@ def compute_open_group_colors(card_color, btn_color):
     return _rgb_to_hex(rr, rg, rb), fg
 
 
+SUPPORTED_THEMES = (
+    "light",
+    "dark",
+    "gray",
+    "pink",
+    "crystal",
+    "orange",
+    "red",
+    "neon",
+    "mocha",
+    "custom",
+)
+
+
+def apply_window_titlebar_theme(win, theme_name):
+    """Đồng bộ màu thanh tiêu đề cửa sổ Windows 10/11 (DWM) cho giao diện tối đặc biệt."""
+    import sys
+    if sys.platform != "win32" or win is None:
+        return
+    if theme_name not in ("neon", "mocha"):
+        return
+    try:
+        import ctypes
+        hwnd = int(win.frame(), 16) if hasattr(win, "frame") else int(win.winfo_id())
+        if not hwnd:
+            return
+        dwmapi = ctypes.windll.dwmapi
+        dark_mode = ctypes.c_int(1)
+        # DWMWA_USE_IMMERSIVE_DARK_MODE (20 trên Win10 20H1+ / Win11, fallback 19)
+        if dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), 20, ctypes.byref(dark_mode), ctypes.sizeof(dark_mode)) != 0:
+            dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), 19, ctypes.byref(dark_mode), ctypes.sizeof(dark_mode))
+        # DWMWA_CAPTION_COLOR (35) & DWMWA_TEXT_COLOR (36) trên Windows 11 (COLORREF = 0x00BBGGRR)
+        if theme_name == "neon":
+            cap_col = ctypes.c_uint32(0x00281317)  # #171328
+            txt_col = ctypes.c_uint32(0x00FFF000)  # #00F0FF
+        else:
+            cap_col = ctypes.c_uint32(0x00251818)  # #181825
+            txt_col = ctypes.c_uint32(0x00F4D6CD)  # #CDD6F4
+        dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), 35, ctypes.byref(cap_col), ctypes.sizeof(cap_col))
+        dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), 36, ctypes.byref(txt_col), ctypes.sizeof(txt_col))
+    except Exception:
+        pass
+
+
 def get_theme_palette(theme_name):
     if theme_name == "light":
         return {
@@ -130,6 +174,40 @@ def get_theme_palette(theme_name):
             "group_open_bg": "#FF9AA2",
             "group_open_fg": "#7F0000",
         }
+    elif theme_name == "neon":
+        return {
+            "bg_color": "#080E21",
+            "card_color": "#12162E",
+            "text_white": "#FFFFFF",
+            "text_gray": "#9EA8C7",
+            "btn_color": "#00E5FF",
+            "btn_hover": "#00B8D4",
+            "entry_bg": "#060D1F",
+            "entry_fg": "#FFFFFF",
+            "divider_color": "#3B2D6E",
+            "btn_cancel_bg": "#241C42",
+            "btn_cancel_fg": "#E2E8F0",
+            "group_open_bg": "#153856",
+            "group_open_fg": "#00F0FF",
+            "status_ok_fg": "#5CFF5C",
+        }
+    elif theme_name == "mocha":
+        return {
+            "bg_color": "#1E1E2E",
+            "card_color": "#181825",
+            "text_white": "#CDD6F4",
+            "text_gray": "#A6ADC8",
+            "btn_color": "#CBA6F7",
+            "btn_hover": "#B48EF0",
+            "entry_bg": "#2A293B",
+            "entry_fg": "#CDD6F4",
+            "divider_color": "#45475A",
+            "btn_cancel_bg": "#313244",
+            "btn_cancel_fg": "#CDD6F4",
+            "group_open_bg": "#3B3354",
+            "group_open_fg": "#F5E0DC",
+            "status_ok_fg": "#A6E3A1",
+        }
 
     elif theme_name == "custom":
         custom_pal = {
@@ -199,7 +277,7 @@ def setup_app_theme(app, config_file):
             with open(config_file, "r", encoding="utf-8") as f:
                 config = json.load(f)
                 saved_theme = config.get("theme")
-                if saved_theme in ["light", "dark", "gray", "pink", "crystal", "orange", "red", "custom"]:
+                if saved_theme in SUPPORTED_THEMES:
                     app.current_theme.set(saved_theme)
         except Exception:
             pass
@@ -221,8 +299,16 @@ def setup_app_theme(app, config_file):
     auto_open_bg, auto_open_fg = compute_open_group_colors(app.card_color, app.btn_color)
     app.group_open_bg = pal.get("group_open_bg", auto_open_bg)
     app.group_open_fg = pal.get("group_open_fg", auto_open_fg)
+    app.status_ok_color = pal.get("status_ok_fg", "#2ECC71")
 
     app.config(bg=app.bg_color)
+
+    if app._last_applied_theme in ("neon", "mocha"):
+        try:
+            app.after(10, lambda: apply_window_titlebar_theme(app, app._last_applied_theme))
+            app.bind("<Map>", lambda _e: apply_window_titlebar_theme(app, app._last_applied_theme), add="+")
+        except Exception:
+            pass
     
     if app._last_applied_theme == "crystal":
         try:

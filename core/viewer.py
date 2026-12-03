@@ -289,6 +289,20 @@ def _draw_network_speed_test_card(screen, cx, cy, window_w, window_h, pygame_the
             lbl_col = (160, 115, 120)
             val_col = (75, 45, 50)
             div_col = (248, 228, 232)
+        elif pygame_theme == "neon":
+            card_bg = (17, 22, 46)
+            card_border = (0, 229, 255)
+            text_title = (0, 240, 255)
+            lbl_col = (158, 168, 199)
+            val_col = (255, 255, 255)
+            div_col = (59, 45, 110)
+        elif pygame_theme == "mocha":
+            card_bg = (24, 24, 37)
+            card_border = (69, 71, 90)
+            text_title = (203, 166, 247)
+            lbl_col = (166, 173, 200)
+            val_col = (205, 214, 244)
+            div_col = (49, 50, 68)
         else:
             card_bg = (40, 42, 48)
             card_border = (65, 72, 85)
@@ -2491,6 +2505,10 @@ def run_client_viewer_loop(sock, host_w, host_h, computer_name="", is_domain=Fal
                             screen.fill((255, 243, 224))
                         elif pygame_theme == "red":
                             screen.fill((255, 235, 238))
+                        elif pygame_theme == "neon":
+                            screen.fill((8, 14, 33))
+                        elif pygame_theme == "mocha":
+                            screen.fill((30, 30, 46))
                         else:
                             screen.fill((30, 30, 30))
 
@@ -2597,6 +2615,10 @@ def run_client_viewer_loop(sock, host_w, host_h, computer_name="", is_domain=Fal
                         btn_border_color = (255, 167, 38)
                     elif pygame_theme == "red":
                         btn_border_color = (229, 57, 53)
+                    elif pygame_theme == "neon":
+                        btn_border_color = (0, 229, 255)
+                    elif pygame_theme == "mocha":
+                        btn_border_color = (203, 166, 247)
                     else:
                         btn_border_color = (0, 173, 181)
 
@@ -2636,6 +2658,16 @@ def run_client_viewer_loop(sock, host_w, host_h, computer_name="", is_domain=Fal
                             file_bg_color = (239, 154, 154) if file_is_hover else (244, 67, 54)
                             cad_text_color = (255, 255, 255)
                             file_text_color = (255, 255, 255)
+                        elif pygame_theme == "neon":
+                            cad_bg_color = (42, 30, 92) if cad_is_hover else (20, 24, 52)
+                            file_bg_color = (42, 30, 92) if file_is_hover else (20, 24, 52)
+                            cad_text_color = (0, 240, 255)
+                            file_text_color = (0, 240, 255)
+                        elif pygame_theme == "mocha":
+                            cad_bg_color = (69, 71, 90) if cad_is_hover else (49, 50, 68)
+                            file_bg_color = (69, 71, 90) if file_is_hover else (49, 50, 68)
+                            cad_text_color = (205, 214, 244)
+                            file_text_color = (205, 214, 244)
                         else:
                             cad_bg_color = (58, 58, 77) if cad_is_hover else (42, 42, 53)
                             file_bg_color = (58, 58, 77) if file_is_hover else (42, 42, 53)
@@ -2760,6 +2792,14 @@ def run_client_viewer_loop(sock, host_w, host_h, computer_name="", is_domain=Fal
                         fold_border = (229, 57, 53)
                         fold_bg = (239, 154, 154) if fold_is_hover else (244, 67, 54)
                         fold_fg = (255, 255, 255)
+                    elif pygame_theme == "neon":
+                        fold_border = (0, 229, 255)
+                        fold_bg = (42, 30, 92) if fold_is_hover else (20, 24, 52)
+                        fold_fg = (0, 240, 255)
+                    elif pygame_theme == "mocha":
+                        fold_border = (203, 166, 247)
+                        fold_bg = (69, 71, 90) if fold_is_hover else (49, 50, 68)
+                        fold_fg = (205, 214, 244)
                     else:
                         fold_border = (0, 173, 181)
                         fold_bg = (58, 58, 77) if fold_is_hover else (42, 42, 53)

@@ -3286,9 +3286,10 @@ Comment=Remote Desktop P2P AutoStart
                 if dot_w is not None:
                     dot_w.config(fg="#FF4D4D")
             elif is_success or _("thành công") in text.lower() or _("sẵn sàng") in text.lower() or _("đang dùng máy chủ") in text.lower() or _("đang bị điều khiển") in text.lower():
-                self.lbl_status.config(fg="#2ECC71")  # Xanh lục (Emerald Green)
+                ok_col = getattr(self, "status_ok_color", "#2ECC71")
+                self.lbl_status.config(fg=ok_col)
                 if dot_w is not None:
-                    dot_w.config(fg="#2ECC71")
+                    dot_w.config(fg=ok_col)
             else:
                 self.lbl_status.config(fg="#8A8A9A")
                 if dot_w is not None:

@@ -4919,7 +4919,7 @@ class HostMixin:
         elif ev_type == 'request_open_file':
             path = event.get('path')
             try:
-                import os, subprocess, sys
+                import subprocess
                 if sys.platform == "win32":
                     os.startfile(path)
                 else:
