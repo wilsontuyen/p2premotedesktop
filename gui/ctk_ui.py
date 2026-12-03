@@ -826,6 +826,10 @@ def make_ctk_card(parent, app=None, fg_color=None, corner_radius=14, border_widt
             col = "#131129"
             border_width = 2
             border_color = "#00EEFF"
+        elif tname == "space":
+            col = "#0F0B29"
+            border_width = 2
+            border_color = "#8B5CF6"
         elif tname == "mocha":
             col = "#181825"
             border_width = 1
@@ -896,10 +900,18 @@ def make_ctk_button(parent, text, command=None, app=None, fg=None, hover=None, t
     focus_border = "#0F172A" if _is_light(card_col) else "#FFFFFF"
     fnt = ctk_font(font_size, "bold" if bold else "normal")
 
-    if CTK_AVAILABLE and (gradient_stops is not None or (tname == "neon" and (fg is None or fg == getattr(owner, "btn_color", None)))):
-        stops = gradient_stops or ("#12FE78", "#09F9BD", "#00F2FE")
+    if CTK_AVAILABLE and (
+        gradient_stops is not None
+        or (tname in ("neon", "space") and (fg is None or fg == getattr(owner, "btn_color", None)))
+    ):
+        if gradient_stops is not None:
+            stops = gradient_stops
+        elif tname == "space":
+            stops = ("#38BDF8", "#4F46E5", "#A855F7")
+        else:
+            stops = ("#12FE78", "#09F9BD", "#00F2FE")
         t_col = text_color or ("#051B1E" if stops[0] in ("#12FE78", "#0CFE74") else "#FFFFFF")
-        p_bg = _resolve_solid_parent_bg(parent, "#131129")
+        p_bg = _resolve_solid_parent_bg(parent, "#0F0B29" if tname == "space" else "#131129")
         return GradientPillButton(
             parent, text=text, command=command, stops=stops, text_color=t_col,
             parent_bg=p_bg, width=width, height=height, corner_radius=corner_radius,
@@ -919,6 +931,19 @@ def make_ctk_button(parent, text, command=None, app=None, fg=None, hover=None, t
             text_color = "#FFFFFF"
             kw.setdefault("border_width", 1)
             kw.setdefault("border_color", "#FF3D94")
+    elif tname == "space":
+        if fg == canc_bg_ref:
+            fg = "#1B143B"
+            hover = "#2B205C"
+            text_color = "#F3E8FF"
+            kw.setdefault("border_width", 1)
+            kw.setdefault("border_color", "#818CF8")
+        elif fg in ("#E05252", "#D9534F"):
+            fg = "#4A1038"
+            hover = "#691750"
+            text_color = "#FFFFFF"
+            kw.setdefault("border_width", 1)
+            kw.setdefault("border_color", "#EC4899")
     elif tname == "mocha":
         if fg is None or fg == getattr(owner, "btn_color", None):
             fg = "#A6E3A1"
@@ -962,6 +987,10 @@ def make_ctk_entry(parent, app=None, textvariable=None, width=0, height=36, show
         ent_bg = fg_color or "#080B1A"
         div_col = border_color or "#7B2CBF"
         accent = focus_color or "#00F0FF"
+    elif tname == "space":
+        ent_bg = fg_color or "#050716"
+        div_col = border_color or "#4C1D95"
+        accent = focus_color or "#60A5FA"
     elif tname == "mocha":
         ent_bg = fg_color or "#2A293B"
         div_col = border_color or "#45475A"
@@ -1025,8 +1054,8 @@ def make_ctk_entry(parent, app=None, textvariable=None, width=0, height=36, show
 def make_ctk_checkbox(parent, text, variable=None, command=None, app=None, font_size=12):
     """Tạo checkbox bo góc hiện đại CustomTkinter."""
     tname, _pal, owner = _resolve_ctk_theme(app, parent)
-    accent = "#00F0FF" if tname == "neon" else ("#A6E3A1" if tname == "mocha" else getattr(owner, "btn_color", "#00ADB5"))
-    accent_h = "#42F0FF" if tname == "neon" else ("#8BD885" if tname == "mocha" else getattr(owner, "btn_hover", "#008B90"))
+    accent = "#00F0FF" if tname == "neon" else ("#8B5CF6" if tname == "space" else ("#A6E3A1" if tname == "mocha" else getattr(owner, "btn_color", "#00ADB5")))
+    accent_h = "#42F0FF" if tname == "neon" else ("#A78BFA" if tname == "space" else ("#8BD885" if tname == "mocha" else getattr(owner, "btn_hover", "#008B90")))
     txt_col = getattr(owner, "text_white", "#FFFFFF")
     bg_col = getattr(owner, "card_color", getattr(owner, "bg_color", "#1E1E24"))
     if not CTK_AVAILABLE:
@@ -1041,7 +1070,7 @@ def make_ctk_checkbox(parent, text, variable=None, command=None, app=None, font_
         parent, text=text, variable=variable, command=command,
         font=ctk_font(font_size), text_color=txt_col,
         fg_color=accent, hover_color=accent_h,
-        border_color="#7B2CBF" if tname == "neon" else getattr(owner, "text_gray", "#6B7280"),
+        border_color="#7B2CBF" if tname == "neon" else ("#4F46E5" if tname == "space" else getattr(owner, "text_gray", "#6B7280")),
         checkmark_color="#11111B" if _is_light(accent) else "#FFFFFF",
         focus_border=accent,
     )
@@ -1082,6 +1111,15 @@ def make_ctk_dialog_header(card_frame, text, app=None, variant="peach", font_siz
             "green": "#39FF6A",
         }
         fg_col = neon_map.get(variant, "#00F0FF")
+    elif tname == "space":
+        space_map = {
+            "peach": "#C084FC",
+            "sky": "#60A5FA",
+            "mauve": "#D8B4FE",
+            "danger": "#F472B6",
+            "green": "#67E8F9",
+        }
+        fg_col = space_map.get(variant, "#D8B4FE")
     else:
         fg_col = "#E05252" if variant == "danger" else getattr(owner, "btn_color", "#00ADB5")
     lbl = make_ctk_label(card_frame, text=text, app=owner, fg=fg_col, font_size=font_size, bold=True)
@@ -1100,6 +1138,7 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
 
     theme_name = getattr(self, "_last_applied_theme", "")
     is_neon = (theme_name == "neon")
+    is_space = (theme_name == "space")
     is_mocha = (theme_name == "mocha")
 
     card = self.card_color
@@ -1121,8 +1160,8 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
             text_color=text_color, font=font or F(13, "bold"), focus_border=focus_border, **kw)
 
     # ---- Header ----
-    hdr_col = "#00F0FF" if is_neon else ("#CBA6F7" if is_mocha else accent)
-    sub_col = "#FF5593" if is_neon else ("#F5B895" if is_mocha else txt_gray)
+    hdr_col = "#00F0FF" if is_neon else ("#D8B4FE" if is_space else ("#CBA6F7" if is_mocha else accent))
+    sub_col = "#FF5593" if is_neon else ("#818CF8" if is_space else ("#F5B895" if is_mocha else txt_gray))
     header = CLabel(self, text=_("P2P REMOTE DESKTOP"), font=F(24, "bold"), text_color=hdr_col)
     header.pack(pady=(14, 0))
     subheader = CLabel(self, text=_("Điều khiển trực tuyến máy tính bằng HWID"),
@@ -1130,7 +1169,7 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
     subheader.pack(pady=(0, 10))
 
     # ---- Status bar (pack trước để luôn nằm dưới cùng) ----
-    status_bg = "#050B18" if is_neon else ("#14141F" if is_mocha else ent_bg)
+    status_bg = "#050B18" if is_neon else ("#040511" if is_space else ("#14141F" if is_mocha else ent_bg))
     status_bar = CFrame(self, fg_color=status_bg, corner_radius=0, height=28)
     status_bar.pack(side=tk.BOTTOM, fill=tk.X)
     self.lbl_status = CLabel(status_bar, textvariable=self.status_var, font=F(11, slant="italic"),
@@ -1156,6 +1195,17 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
         right = CFrame(right_halo, fg_color=right_card_bg, corner_radius=16, border_width=2, border_color="#00EEFF")
         left.pack(fill=tk.BOTH, expand=True, padx=2, pady=2)
         right.pack(fill=tk.BOTH, expand=True, padx=2, pady=2)
+    elif is_space:
+        left_card_bg = "#100B29"
+        right_card_bg = "#080E2B"
+        left_halo = CFrame(container, fg_color="#261047", corner_radius=18, border_width=1, border_color="#7E22CE")
+        right_halo = CFrame(container, fg_color="#0D1D52", corner_radius=18, border_width=1, border_color="#2563EB")
+        left_halo.grid(row=0, column=0, sticky="nsew", padx=(0, 7))
+        right_halo.grid(row=0, column=1, sticky="nsew", padx=(7, 0))
+        left = CFrame(left_halo, fg_color=left_card_bg, corner_radius=16, border_width=2, border_color="#B845FF")
+        right = CFrame(right_halo, fg_color=right_card_bg, corner_radius=16, border_width=2, border_color="#4F8BFF")
+        left.pack(fill=tk.BOTH, expand=True, padx=2, pady=2)
+        right.pack(fill=tk.BOTH, expand=True, padx=2, pady=2)
     else:
         left_card_bg = card
         right_card_bg = card
@@ -1167,7 +1217,12 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
     self._left_panel, self._right_panel = left, right
 
     def caption(parent, text):
-        cap_col = "#A9A2C6" if is_neon and parent is left else ("#95B0CF" if is_neon else txt_gray)
+        if is_neon:
+            cap_col = "#A9A2C6" if parent is left else "#95B0CF"
+        elif is_space:
+            cap_col = "#B3A8D9" if parent is left else "#9EB2E2"
+        else:
+            cap_col = txt_gray
         CLabel(parent, text=text, font=F(12), text_color=cap_col,
                anchor="w", height=22).pack(anchor=tk.W, padx=18, pady=(4, 0))
 
@@ -1190,6 +1245,9 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
     elif is_neon:
         CLabel(left, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color="#FF4D99",
                height=32, pady=6).pack(pady=(11, 3))
+    elif is_space:
+        CLabel(left, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color="#C084FC",
+               height=32, pady=6).pack(pady=(11, 3))
     else:
         CLabel(left, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color=accent,
                height=32, pady=6).pack(pady=(14, 4))
@@ -1199,6 +1257,10 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
         id_row = value_row(left, row_border="#00E5FF", row_bw=2, row_bg="#061226")
         copy_id_btn = small_btn(id_row, E("📋"), lambda: self.copy_to_clipboard(self.my_id_formatted), _("Sao chép"),
                                 fg="#00E5FF", hover="#42F0FF", text_color="#061826")
+    elif is_space:
+        id_row = value_row(left, row_border="#6366F1", row_bw=2, row_bg="#06081B")
+        copy_id_btn = small_btn(id_row, E("📋"), lambda: self.copy_to_clipboard(self.my_id_formatted), _("Sao chép"),
+                                fg="#4F46E5", hover="#6366F1", text_color="#FFFFFF")
     elif is_mocha:
         id_row = value_row(left, row_border="#45475A", row_bw=1, row_bg="#2A293B")
         copy_id_btn = small_btn(id_row, E("📋"), lambda: self.copy_to_clipboard(self.my_id_formatted), _("Sao chép"),
@@ -1217,6 +1279,12 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
                                   fg="#FF4D8D", hover="#FF75A8", text_color="#FFFFFF")
         refresh_btn = small_btn(pass_row, "↻", self.refresh_password, _("Đổi mật khẩu"),
                                 fg="#00D4FF", hover="#3CE0FF", text_color="#FFFFFF")
+    elif is_space:
+        pass_row = value_row(left, row_border="#2A2059", row_bw=1, row_bg="#06081B")
+        copy_pass_btn = small_btn(pass_row, E("📋"), lambda: self.copy_to_clipboard(self.my_password), _("Sao chép"),
+                                  fg="#9333EA", hover="#A855F7", text_color="#FFFFFF")
+        refresh_btn = small_btn(pass_row, "↻", self.refresh_password, _("Đổi mật khẩu"),
+                                fg="#2563EB", hover="#3B82F6", text_color="#FFFFFF")
     elif is_mocha:
         pass_row = value_row(left, row_border="#45475A", row_bw=1, row_bg="#2A293B")
         copy_pass_btn = small_btn(pass_row, E("📋"), lambda: self.copy_to_clipboard(self.my_password), _("Sao chép"),
@@ -1242,6 +1310,17 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
             parent_bg=left_card_bg, height=34, corner_radius=12, font=F(13, "bold"), focus_border="#FFFFFF",
         )
         copy_all_btn.pack(side=tk.TOP, padx=18, fill=tk.X, pady=(4, 0))
+    elif is_space:
+        saved_list_btn = btn(left, E(_("📁 Danh sách máy tính đã lưu")), self.show_saved_computers_dialog,
+                             fg="#1B0F3B", hover="#2B195C", text_color="#F3E8FF", height=34,
+                             border_width=2, border_color="#A855F7")
+        saved_list_btn.pack(side=tk.BOTTOM, padx=18, fill=tk.X, pady=(0, 10))
+        copy_all_btn = GradientPillButton(
+            left, text=E(_("📋 Sao chép cả ID & Mật khẩu")), command=self.copy_id_and_password,
+            stops=("#2563EB", "#6D28D9", "#C026D3"), text_color="#FFFFFF",
+            parent_bg=left_card_bg, height=34, corner_radius=12, font=F(13, "bold"), focus_border="#FFFFFF",
+        )
+        copy_all_btn.pack(side=tk.TOP, padx=18, fill=tk.X, pady=(4, 0))
     elif is_mocha:
         saved_list_btn = btn(left, E(_("📁 Danh sách máy tính đã lưu")), self.show_saved_computers_dialog,
                              fg="#CBA6F7", hover="#B78CF2", text_color="#11111B", height=34)
@@ -1256,7 +1335,7 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
         copy_all_btn = btn(left, E(_("📋 Sao chép cả ID & Mật khẩu")), self.copy_id_and_password, height=34)
         copy_all_btn.pack(side=tk.TOP, padx=18, fill=tk.X, pady=(4, 0))
 
-    fp_col = "#39FF6A" if is_neon else ("#A6E3A1" if is_mocha else "#2ECC71")
+    fp_col = "#39FF6A" if is_neon else ("#67E8F9" if is_space else ("#A6E3A1" if is_mocha else "#2ECC71"))
     self.fixed_pass_indicator = CLabel(left, text="", font=F(11, slant="italic"), text_color=fp_col,
                                        anchor="w", height=38)
     self.fixed_pass_indicator.pack(side=tk.TOP, anchor=tk.W, padx=20, pady=(8, 0))
@@ -1268,13 +1347,16 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
     elif is_neon:
         CLabel(right, text=_("ĐIỀU KHIỂN ĐỐI TÁC"), font=F(15, "bold"), text_color="#00F0FF",
                height=32, pady=6).pack(pady=(11, 3))
+    elif is_space:
+        CLabel(right, text=_("ĐIỀU KHIỂN ĐỐI TÁC"), font=F(15, "bold"), text_color="#60A5FA",
+               height=32, pady=6).pack(pady=(11, 3))
     else:
         CLabel(right, text=_("ĐIỀU KHIỂN ĐỐI TÁC"), font=F(15, "bold"), text_color=accent,
                height=32, pady=6).pack(pady=(14, 4))
 
-    ent_border_r = "#7B2CBF" if is_neon else ("#45475A" if is_mocha else div_col)
-    ent_focus_r = "#00F0FF" if is_neon else ("#89DCEB" if is_mocha else accent)
-    ent_bg_r = "#080B1A" if is_neon else ("#2A293B" if is_mocha else None)
+    ent_border_r = "#7B2CBF" if is_neon else ("#4C1D95" if is_space else ("#45475A" if is_mocha else div_col))
+    ent_focus_r = "#00F0FF" if is_neon else ("#60A5FA" if is_space else ("#89DCEB" if is_mocha else accent))
+    ent_bg_r = "#080B1A" if is_neon else ("#050716" if is_space else ("#2A293B" if is_mocha else None))
 
     def entry(parent, var, show=None):
         e, inner = make_ctk_entry(parent, app=self, textvariable=var, height=40, show=show,
@@ -1317,6 +1399,17 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
             parent_bg=right_card_bg, height=34, corner_radius=12, font=F(13, "bold"), focus_border="#FFFFFF",
         )
         paste_all_btn.pack(side=tk.TOP, padx=18, fill=tk.X, pady=(4, 0))
+    elif is_space:
+        lan_btn = btn(right, E(_("📡 Máy tính mạng LAN & VPN")), self.show_lan_computers_dialog,
+                      fg="#181242", hover="#261D66", text_color="#EEF2FF", height=34,
+                      border_width=2, border_color="#818CF8")
+        lan_btn.pack(side=tk.BOTTOM, padx=18, fill=tk.X, pady=(0, 10))
+        paste_all_btn = GradientPillButton(
+            right, text=E(_("📋 Dán cả ID & Mật khẩu")), command=self.paste_id_and_password,
+            stops=("#2563EB", "#6D28D9", "#C026D3"), text_color="#FFFFFF",
+            parent_bg=right_card_bg, height=34, corner_radius=12, font=F(13, "bold"), focus_border="#FFFFFF",
+        )
+        paste_all_btn.pack(side=tk.TOP, padx=18, fill=tk.X, pady=(4, 0))
     elif is_mocha:
         lan_btn = btn(right, E(_("📡 Máy tính mạng LAN & VPN")), self.show_lan_computers_dialog,
                       fg="#CBA6F7", hover="#B78CF2", text_color="#11111B", height=34)
@@ -1345,6 +1438,17 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
             btn_container, E("➕"), self.add_current_partner_to_saved,
             fg="#0A3A75", hover="#12509E", text_color="#FFFFFF",
             width=52, height=38, font=F(16, "bold"), border_width=2, border_color="#00B4FF",
+        )
+    elif is_space:
+        self.connect_btn = GradientPillButton(
+            btn_container, text=_("KẾT NỐI (CONNECT)"), command=self.click_connect,
+            stops=("#38BDF8", "#4F46E5", "#A855F7"), text_color="#FFFFFF",
+            parent_bg=right_card_bg, height=38, corner_radius=10, font=F(14, "bold"), focus_border="#FFFFFF",
+        )
+        self.add_partner_btn = btn(
+            btn_container, E("➕"), self.add_current_partner_to_saved,
+            fg="#0F1F52", hover="#1B3480", text_color="#FFFFFF",
+            width=52, height=38, font=F(16, "bold"), border_width=2, border_color="#60A5FA",
         )
     elif is_mocha:
         self.connect_btn = btn(
@@ -1392,6 +1496,7 @@ def build_host_window_ctk(self, E, app_font):
 
     theme_name = getattr(self, "_last_applied_theme", "")
     is_neon = (theme_name == "neon")
+    is_space = (theme_name == "space")
     is_mocha = (theme_name == "mocha")
 
     card = self.card_color
@@ -1413,7 +1518,7 @@ def build_host_window_ctk(self, E, app_font):
             text_color=text_color, font=font or F(13, "bold"), focus_border=focus_border, **kw)
 
     # ---- Status bar ----
-    status_bg = "#050B18" if is_neon else ("#14141F" if is_mocha else ent_bg)
+    status_bg = "#050B18" if is_neon else ("#040511" if is_space else ("#14141F" if is_mocha else ent_bg))
     status_bar = CFrame(self, fg_color=status_bg, corner_radius=0, height=28)
     status_bar.pack(side=tk.BOTTOM, fill=tk.X)
     status_bar.pack_propagate(False)
@@ -1424,8 +1529,8 @@ def build_host_window_ctk(self, E, app_font):
     self.lbl_status.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 12), pady=2)
 
     # ---- Header ----
-    hdr_col = "#00F0FF" if is_neon else ("#CBA6F7" if is_mocha else accent)
-    sub_col = "#FF5593" if is_neon else ("#F5B895" if is_mocha else txt_gray)
+    hdr_col = "#00F0FF" if is_neon else ("#D8B4FE" if is_space else ("#CBA6F7" if is_mocha else accent))
+    sub_col = "#FF5593" if is_neon else ("#818CF8" if is_space else ("#F5B895" if is_mocha else txt_gray))
     header_text = _("EASY QUICKSUPPORT") if is_qs else _("P2P REMOTE HOST")
     header = CLabel(self, text=header_text, font=F(22, "bold"), text_color=hdr_col)
     header.pack(fill=tk.X, padx=18, pady=(12, 2 if is_qs else 10))
@@ -1446,6 +1551,12 @@ def build_host_window_ctk(self, E, app_font):
         halo.pack(fill=tk.X, expand=False, padx=18, pady=(0, 10))
         panel = CFrame(halo, fg_color=panel_bg, corner_radius=16, border_width=2, border_color="#FF3D94")
         panel.pack(fill=tk.X, expand=True, padx=2, pady=2)
+    elif is_space:
+        panel_bg = "#100B29"
+        halo = CFrame(self, fg_color="#261047", corner_radius=18, border_width=1, border_color="#7E22CE")
+        halo.pack(fill=tk.X, expand=False, padx=18, pady=(0, 10))
+        panel = CFrame(halo, fg_color=panel_bg, corner_radius=16, border_width=2, border_color="#B845FF")
+        panel.pack(fill=tk.X, expand=True, padx=2, pady=2)
     elif is_mocha:
         panel_bg = card
         panel = CFrame(self, fg_color=card, corner_radius=16, border_width=1, border_color="#45475A")
@@ -1460,6 +1571,9 @@ def build_host_window_ctk(self, E, app_font):
         _make_top_banner_header(panel, _("CHO PHÉP ĐIỀU KHIỂN"), "#FAB387", "#11111B", F(15, "bold"), height=42, corner_radius=14)
     elif is_neon:
         CLabel(panel, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color="#FF4D99",
+               height=32, pady=6).pack(fill=tk.X, pady=(12, 6))
+    elif is_space:
+        CLabel(panel, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color="#C084FC",
                height=32, pady=6).pack(fill=tk.X, pady=(12, 6))
     else:
         CLabel(panel, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color=accent,
@@ -1487,6 +1601,10 @@ def build_host_window_ctk(self, E, app_font):
         id_frame = value_row(row_border="#00E5FF", row_bw=2, row_bg="#061226")
         copy_id_btn = small_btn(id_frame, E("📋"), lambda: self.copy_to_clipboard(self.my_id_formatted), _("Sao chép"),
                                 fg="#00E5FF", hover="#42F0FF", text_color="#061826")
+    elif is_space:
+        id_frame = value_row(row_border="#6366F1", row_bw=2, row_bg="#06081B")
+        copy_id_btn = small_btn(id_frame, E("📋"), lambda: self.copy_to_clipboard(self.my_id_formatted), _("Sao chép"),
+                                fg="#4F46E5", hover="#6366F1", text_color="#FFFFFF")
     elif is_mocha:
         id_frame = value_row(row_border="#45475A", row_bw=1, row_bg="#2A293B")
         copy_id_btn = small_btn(id_frame, E("📋"), lambda: self.copy_to_clipboard(self.my_id_formatted), _("Sao chép"),
@@ -1505,6 +1623,12 @@ def build_host_window_ctk(self, E, app_font):
                                   fg="#FF4D8D", hover="#FF75A8", text_color="#FFFFFF")
         refresh_btn = small_btn(pass_frame, "↻", self.refresh_password, _("Đổi mật khẩu"),
                                 fg="#00D4FF", hover="#3CE0FF", text_color="#FFFFFF")
+    elif is_space:
+        pass_frame = value_row(row_border="#2A2059", row_bw=1, row_bg="#06081B")
+        copy_pass_btn = small_btn(pass_frame, E("📋"), lambda: self.copy_to_clipboard(self.my_password), _("Sao chép"),
+                                  fg="#9333EA", hover="#A855F7", text_color="#FFFFFF")
+        refresh_btn = small_btn(pass_frame, "↻", self.refresh_password, _("Đổi mật khẩu"),
+                                fg="#2563EB", hover="#3B82F6", text_color="#FFFFFF")
     elif is_mocha:
         pass_frame = value_row(row_border="#45475A", row_bw=1, row_bg="#2A293B")
         copy_pass_btn = small_btn(pass_frame, E("📋"), lambda: self.copy_to_clipboard(self.my_password), _("Sao chép"),
@@ -1519,7 +1643,7 @@ def build_host_window_ctk(self, E, app_font):
     self.my_pass_label = CLabel(pass_frame, text=self.my_password, font=F(20, "bold"), text_color=txt)
     self.my_pass_label.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(12, 0))
 
-    fp_col = "#39FF6A" if is_neon else ("#A6E3A1" if is_mocha else "#2ECC71")
+    fp_col = "#39FF6A" if is_neon else ("#67E8F9" if is_space else ("#A6E3A1" if is_mocha else "#2ECC71"))
     self.fixed_pass_indicator = CLabel(panel, text="", font=F(11, slant="italic"), text_color=fp_col, anchor="w")
     if not is_qs:
         self.fixed_pass_indicator.pack(fill=tk.X, anchor=tk.W, padx=18, pady=(0, 2))
@@ -1529,6 +1653,12 @@ def build_host_window_ctk(self, E, app_font):
         copy_all_btn = GradientPillButton(
             panel, text=E(_("📋 Sao chép cả ID & Mật khẩu")), command=self.copy_id_and_password,
             stops=("#0FE8FF", "#8E5AE8", "#F218E5"), text_color="#FFFFFF",
+            parent_bg=panel_bg, height=36, corner_radius=12, font=F(13, "bold"), focus_border="#FFFFFF",
+        )
+    elif is_space:
+        copy_all_btn = GradientPillButton(
+            panel, text=E(_("📋 Sao chép cả ID & Mật khẩu")), command=self.copy_id_and_password,
+            stops=("#2563EB", "#6D28D9", "#C026D3"), text_color="#FFFFFF",
             parent_bg=panel_bg, height=36, corner_radius=12, font=F(13, "bold"), focus_border="#FFFFFF",
         )
     elif is_mocha:
@@ -1544,6 +1674,10 @@ def build_host_window_ctk(self, E, app_font):
             fixed_btn = btn(panel, _("Cài mật khẩu cố định..."), self.open_set_fixed_password_dialog,
                             fg="#371566", hover="#4D1E8C", text_color="#FFFFFF", height=34,
                             border_width=2, border_color="#9D4EDD")
+        elif is_space:
+            fixed_btn = btn(panel, _("Cài mật khẩu cố định..."), self.open_set_fixed_password_dialog,
+                            fg="#1B0F3B", hover="#2B195C", text_color="#F3E8FF", height=34,
+                            border_width=2, border_color="#A855F7")
         elif is_mocha:
             fixed_btn = btn(panel, _("Cài mật khẩu cố định..."), self.open_set_fixed_password_dialog,
                             fg="#CBA6F7", hover="#B78CF2", text_color="#11111B", height=34)

@@ -296,6 +296,13 @@ def _draw_network_speed_test_card(screen, cx, cy, window_w, window_h, pygame_the
             lbl_col = (158, 168, 199)
             val_col = (255, 255, 255)
             div_col = (59, 45, 110)
+        elif pygame_theme == "space":
+            card_bg = (15, 12, 41)
+            card_border = (139, 92, 246)
+            text_title = (216, 180, 254)
+            lbl_col = (165, 161, 202)
+            val_col = (245, 243, 255)
+            div_col = (76, 40, 137)
         elif pygame_theme == "mocha":
             card_bg = (24, 24, 37)
             card_border = (69, 71, 90)
@@ -2507,6 +2514,8 @@ def run_client_viewer_loop(sock, host_w, host_h, computer_name="", is_domain=Fal
                             screen.fill((255, 235, 238))
                         elif pygame_theme == "neon":
                             screen.fill((8, 14, 33))
+                        elif pygame_theme == "space":
+                            screen.fill((6, 7, 24))
                         elif pygame_theme == "mocha":
                             screen.fill((30, 30, 46))
                         else:
@@ -2617,6 +2626,8 @@ def run_client_viewer_loop(sock, host_w, host_h, computer_name="", is_domain=Fal
                         btn_border_color = (229, 57, 53)
                     elif pygame_theme == "neon":
                         btn_border_color = (0, 229, 255)
+                    elif pygame_theme == "space":
+                        btn_border_color = (139, 92, 246)
                     elif pygame_theme == "mocha":
                         btn_border_color = (203, 166, 247)
                     else:
@@ -2663,6 +2674,11 @@ def run_client_viewer_loop(sock, host_w, host_h, computer_name="", is_domain=Fal
                             file_bg_color = (42, 30, 92) if file_is_hover else (20, 24, 52)
                             cad_text_color = (0, 240, 255)
                             file_text_color = (0, 240, 255)
+                        elif pygame_theme == "space":
+                            cad_bg_color = (45, 27, 94) if cad_is_hover else (20, 15, 53)
+                            file_bg_color = (45, 27, 94) if file_is_hover else (20, 15, 53)
+                            cad_text_color = (216, 180, 254)
+                            file_text_color = (216, 180, 254)
                         elif pygame_theme == "mocha":
                             cad_bg_color = (69, 71, 90) if cad_is_hover else (49, 50, 68)
                             file_bg_color = (69, 71, 90) if file_is_hover else (49, 50, 68)
@@ -2796,6 +2812,10 @@ def run_client_viewer_loop(sock, host_w, host_h, computer_name="", is_domain=Fal
                         fold_border = (0, 229, 255)
                         fold_bg = (42, 30, 92) if fold_is_hover else (20, 24, 52)
                         fold_fg = (0, 240, 255)
+                    elif pygame_theme == "space":
+                        fold_border = (139, 92, 246)
+                        fold_bg = (45, 27, 94) if fold_is_hover else (20, 15, 53)
+                        fold_fg = (216, 180, 254)
                     elif pygame_theme == "mocha":
                         fold_border = (203, 166, 247)
                         fold_bg = (69, 71, 90) if fold_is_hover else (49, 50, 68)

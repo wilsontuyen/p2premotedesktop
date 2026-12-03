@@ -36,31 +36,39 @@ def _pump_modal_wait(parent, is_done_fn):
 
 def inline_ask_string(parent, title, prompt, initialvalue=""):
     import tkinter as tk
-    from tkinter import ttk
+    from gui.themes import resolve_theme_owner_palette
+    _tname, _pal, _owner = resolve_theme_owner_palette(parent)
+    _card_bg = _pal["card_color"]
+    _ent_bg = _pal["entry_bg"]
+    _ent_fg = _pal["entry_fg"]
+    _txt = _pal["text_white"]
+    _sub = _pal["text_gray"]
+    _bd_col = "#00EEFF" if _tname == "neon" else ("#8B5CF6" if _tname == "space" else ("#45475A" if _tname == "mocha" else _pal["btn_color"]))
+    _hdr_col = "#00F0FF" if _tname == "neon" else ("#D8B4FE" if _tname == "space" else ("#FAB387" if _tname == "mocha" else _pal["btn_color"]))
+    _ok_bg = "#00E5FF" if _tname == "neon" else ("#6366F1" if _tname == "space" else ("#A6E3A1" if _tname == "mocha" else _pal["btn_color"]))
+    _ok_fg = "#061826" if _tname == "neon" else ("#11111B" if _tname == "mocha" else "#FFFFFF")
     var = tk.StringVar(parent, value="")
     result = [None]
-    # We removed the dim overlay to allow seeing the File Manager content
-    dlg = tk.Frame(parent, bg="#F0F0F0", highlightbackground="#0078D7", highlightthickness=2)
-    dlg.place(relx=0.5, rely=0.5, anchor=tk.CENTER, width=400, height=150)
-    
-    # Lift to ensure they are on top of other widgets
+    dlg = tk.Frame(parent, bg=_card_bg, highlightbackground=_bd_col, highlightthickness=2)
+    dlg.place(relx=0.5, rely=0.5, anchor=tk.CENTER, width=400, height=160)
     dlg.lift()
     
-    lbl_title = tk.Label(dlg, text=title, font=("Segoe UI", 10, "bold"), bg="#F0F0F0")
+    lbl_title = tk.Label(dlg, text=title, font=("Segoe UI", 10, "bold"), bg=_card_bg, fg=_hdr_col)
     lbl_title.pack(pady=(10, 5), padx=20, anchor=tk.W)
     
-    lbl_msg = tk.Label(dlg, text=prompt, font=("Segoe UI", 9), bg="#F0F0F0")
+    lbl_msg = tk.Label(dlg, text=prompt, font=("Segoe UI", 9), bg=_card_bg, fg=_sub)
     lbl_msg.pack(pady=(0, 5), padx=20, anchor=tk.W)
     
-    entry = ttk.Entry(dlg, font=("Segoe UI", 9), width=35)
-    entry.pack(padx=20, pady=(0, 10))
+    entry = tk.Entry(dlg, font=("Segoe UI", 10), width=35, bg=_ent_bg, fg=_ent_fg, insertbackground=_ent_fg,
+                     relief=tk.FLAT, highlightthickness=1, highlightbackground=_pal["divider_color"], highlightcolor=_bd_col)
+    entry.pack(padx=20, pady=(0, 10), fill=tk.X)
     if initialvalue:
         entry.insert(0, initialvalue)
         entry.select_range(0, tk.END)
     entry.focus_force()
     
-    btn_frame = tk.Frame(dlg, bg="#F0F0F0")
-    btn_frame.pack(fill=tk.X, padx=20, pady=(0, 10), side=tk.BOTTOM)
+    btn_frame = tk.Frame(dlg, bg=_card_bg)
+    btn_frame.pack(fill=tk.X, padx=20, pady=(0, 12), side=tk.BOTTOM)
     
     def _ok(e=None):
         result[0] = entry.get()
@@ -79,12 +87,14 @@ def inline_ask_string(parent, title, prompt, initialvalue=""):
     dlg.bind("<KP_Enter>", _ok)
     dlg.bind("<Escape>", _cancel)
     
-    btn_ok = ttk.Button(btn_frame, text=_("Đồng ý"), command=_ok, width=10, default="active")
+    btn_ok = tk.Button(btn_frame, text=_("Đồng ý"), command=_ok, width=11, font=("Segoe UI", 9, "bold"),
+                       bg=_ok_bg, fg=_ok_fg, activebackground=_pal["btn_hover"], activeforeground=_ok_fg, relief=tk.FLAT, bd=0, pady=4, cursor="hand2")
     btn_ok.bind("<Return>", _ok)
     btn_ok.bind("<KP_Enter>", _ok)
     btn_ok.pack(side=tk.LEFT, padx=(0, 5))
     
-    btn_cancel = ttk.Button(btn_frame, text=_("Hủy"), command=_cancel, width=10)
+    btn_cancel = tk.Button(btn_frame, text=_("Hủy"), command=_cancel, width=11, font=("Segoe UI", 9, "bold"),
+                           bg=_owner.btn_cancel_bg, fg=_owner.btn_cancel_fg, relief=tk.FLAT, bd=0, pady=4, cursor="hand2")
     btn_cancel.bind("<Return>", _cancel)
     btn_cancel.bind("<KP_Enter>", _cancel)
     btn_cancel.pack(side=tk.RIGHT, padx=(5, 0))
@@ -112,33 +122,39 @@ def inline_ask_string(parent, title, prompt, initialvalue=""):
 
 def inline_messagebox(parent, title, message, m_type="info"):
     import tkinter as tk
-    from tkinter import ttk
+    from gui.themes import resolve_theme_owner_palette
+    _tname, _pal, _owner = resolve_theme_owner_palette(parent)
+    _card_bg = _pal["card_color"]
+    _txt = _pal["text_white"]
+    _bd_col = "#00EEFF" if _tname == "neon" else ("#8B5CF6" if _tname == "space" else ("#45475A" if _tname == "mocha" else _pal["btn_color"]))
+    _ok_bg = "#00E5FF" if _tname == "neon" else ("#6366F1" if _tname == "space" else ("#A6E3A1" if _tname == "mocha" else _pal["btn_color"]))
+    _ok_fg = "#061826" if _tname == "neon" else ("#11111B" if _tname == "mocha" else "#FFFFFF")
     var = tk.StringVar(parent, value="")
     result = [False]
     
-    dlg = tk.Frame(parent, bg="#F0F0F0", highlightbackground="#0078D7", highlightthickness=2)
-    dlg.place(relx=0.5, rely=0.5, anchor=tk.CENTER, width=400, height=180)
+    dlg = tk.Frame(parent, bg=_card_bg, highlightbackground=_bd_col, highlightthickness=2)
+    dlg.place(relx=0.5, rely=0.5, anchor=tk.CENTER, width=410, height=185)
     dlg.lift()
     
     icons = {
-        "info": ("ℹ", "#0078D7"),
-        "error": ("❌", "#D32F2F"),
-        "warning": ("⚠", "#F57C00"),
-        "askyesno": ("❓", "#0078D7")
+        "info": ("ℹ", _bd_col),
+        "error": ("❌", "#F38BA8" if _tname == "mocha" else "#FF4D6D"),
+        "warning": ("⚠", "#FAB387" if _tname == "mocha" else "#F59E0B"),
+        "askyesno": ("❓", _bd_col)
     }
-    icon_char, icon_color = icons.get(m_type, ("", "black"))
+    icon_char, icon_color = icons.get(m_type, ("", _txt))
     
-    top_frame = tk.Frame(dlg, bg="#F0F0F0")
-    top_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=20)
+    top_frame = tk.Frame(dlg, bg=_card_bg)
+    top_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=18)
     
-    lbl_icon = tk.Label(top_frame, text=icon_char, font=("Segoe UI", 36), bg="#F0F0F0", fg=icon_color)
+    lbl_icon = tk.Label(top_frame, text=icon_char, font=("Segoe UI", 32), bg=_card_bg, fg=icon_color)
     lbl_icon.pack(side=tk.LEFT, padx=(0, 15))
     
-    lbl_msg = tk.Label(top_frame, text=message, font=("Segoe UI", 10), bg="#F0F0F0", wraplength=280, justify="left")
+    lbl_msg = tk.Label(top_frame, text=message, font=("Segoe UI", 10), bg=_card_bg, fg=_txt, wraplength=285, justify="left")
     lbl_msg.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
     
-    btn_frame = tk.Frame(dlg, bg="#F0F0F0")
-    btn_frame.pack(fill=tk.X, padx=20, pady=(0, 15), side=tk.BOTTOM)
+    btn_frame = tk.Frame(dlg, bg=_card_bg)
+    btn_frame.pack(fill=tk.X, padx=20, pady=(0, 14), side=tk.BOTTOM)
     
     def _yes(e=None):
         result[0] = True
@@ -155,21 +171,24 @@ def inline_messagebox(parent, title, message, m_type="info"):
     dlg.bind("<Escape>", _no)
     
     if m_type == "askyesno":
-        btn_yes = ttk.Button(btn_frame, text=_("Đồng ý"), command=_yes, width=10, default="active")
+        btn_yes = tk.Button(btn_frame, text=_("Đồng ý"), command=_yes, width=11, font=("Segoe UI", 9, "bold"),
+                            bg=_ok_bg, fg=_ok_fg, relief=tk.FLAT, bd=0, pady=4, cursor="hand2")
         btn_yes.bind("<Return>", _yes)
         btn_yes.bind("<KP_Enter>", _yes)
-        btn_yes.pack(side=tk.LEFT, padx=(50, 5))
+        btn_yes.pack(side=tk.LEFT, padx=(45, 5))
         
-        btn_no = ttk.Button(btn_frame, text=_("Hủy"), command=_no, width=10)
+        btn_no = tk.Button(btn_frame, text=_("Hủy"), command=_no, width=11, font=("Segoe UI", 9, "bold"),
+                           bg=_owner.btn_cancel_bg, fg=_owner.btn_cancel_fg, relief=tk.FLAT, bd=0, pady=4, cursor="hand2")
         btn_no.bind("<Return>", _no)
         btn_no.bind("<KP_Enter>", _no)
-        btn_no.pack(side=tk.RIGHT, padx=(5, 50))
+        btn_no.pack(side=tk.RIGHT, padx=(5, 45))
         for b_cur, b_other in ((btn_yes, btn_no), (btn_no, btn_yes)):
             for k_seq in ("<Left>", "<Right>", "<Up>", "<Down>"):
                 b_cur.bind(k_seq, lambda e, t=b_other: (t.focus_set(), "break")[1])
         btn_yes.focus_force()
     else:
-        btn_ok = ttk.Button(btn_frame, text=_("Đóng"), command=_yes, width=12, default="active")
+        btn_ok = tk.Button(btn_frame, text=_("Đóng"), command=_yes, width=13, font=("Segoe UI", 9, "bold"),
+                           bg=_ok_bg, fg=_ok_fg, relief=tk.FLAT, bd=0, pady=4, cursor="hand2")
         btn_ok.bind("<Return>", _yes)
         btn_ok.bind("<KP_Enter>", _yes)
         btn_ok.pack(side=tk.TOP)
@@ -391,29 +410,58 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
         except Exception:
             pass
 
+        from gui.themes import resolve_theme_owner_palette, apply_ttk_theme_styles
+        _fm_theme, _fm_pal, _fm_owner = resolve_theme_owner_palette(parent_root)
+        top._last_applied_theme = _fm_theme
+        for _k_fm, _v_fm in _fm_pal.items():
+            setattr(top, _k_fm, _v_fm)
+        top.btn_cancel_bg = _fm_owner.btn_cancel_bg
+        top.btn_cancel_fg = _fm_owner.btn_cancel_fg
+        apply_ttk_theme_styles(top, _fm_theme)
+
+        _fm_bg = _fm_pal["bg_color"]
+        _fm_card = _fm_pal["card_color"]
+        _fm_ent_bg = _fm_pal["entry_bg"]
+        _fm_ent_fg = _fm_pal["entry_fg"]
+        _fm_txt = _fm_pal["text_white"]
+        _fm_sub = _fm_pal["text_gray"]
+        _fm_div = _fm_pal["divider_color"]
+        _fm_hdr_l = "#FF4D99" if _fm_theme == "neon" else ("#C084FC" if _fm_theme == "space" else ("#FAB387" if _fm_theme == "mocha" else _fm_txt))
+        _fm_hdr_r = "#00F0FF" if _fm_theme == "neon" else ("#60A5FA" if _fm_theme == "space" else ("#89DCEB" if _fm_theme == "mocha" else _fm_txt))
+        _fm_nav_btn_bg = "#241C42" if _fm_theme == "neon" else ("#1B143B" if _fm_theme == "space" else ("#3B3D52" if _fm_theme == "mocha" else _fm_card))
+        _fm_nav_btn_fg = _fm_txt
+        _fm_up_bg = "#00D4FF" if _fm_theme == "neon" else ("#4F46E5" if _fm_theme == "space" else ("#89DCEB" if _fm_theme == "mocha" else "#2196F3"))
+        _fm_up_fg = "#051B1E" if _fm_theme in ("neon", "mocha") else "#FFFFFF"
+        _fm_dl_bg = "#12FE78" if _fm_theme == "neon" else ("#9333EA" if _fm_theme == "space" else ("#A6E3A1" if _fm_theme == "mocha" else "#4CAF50"))
+        _fm_dl_fg = "#051B1E" if _fm_theme in ("neon", "mocha") else "#FFFFFF"
+
         host_title = f" - {computer_name}" if computer_name else ""
         top.title(_("P2P Remote Desktop - Trình Quản Lý Tệp (File Manager){host_title}").format(host_title=host_title))
         top.geometry("900x600")
-        top.configure(bg="#E5E5E5")
+        top.configure(bg=_fm_bg)
 
-        left_frame = tk.Frame(top, bg="#E5E5E5")
-        left_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=5, pady=5)
+        left_frame = tk.Frame(top, bg=_fm_card, highlightthickness=1,
+                              highlightbackground="#FF3D94" if _fm_theme == "neon" else ("#B845FF" if _fm_theme == "space" else _fm_div))
+        left_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=6, pady=6)
 
-        mid_frame = tk.Frame(top, width=60, bg="#E5E5E5")
-        mid_frame.pack(side=tk.LEFT, fill=tk.Y, padx=5, pady=5)
+        mid_frame = tk.Frame(top, width=60, bg=_fm_bg)
+        mid_frame.pack(side=tk.LEFT, fill=tk.Y, padx=4, pady=6)
         
-        btn_upload = tk.Button(mid_frame, text=_("Chuyển qua\n>>"), font=("Segoe UI", 10, "bold"), bg="#2196F3", fg="white", width=10)
+        btn_upload = tk.Button(mid_frame, text=_("Chuyển qua\n>>"), font=("Segoe UI", 10, "bold"),
+                               bg=_fm_up_bg, fg=_fm_up_fg, activeforeground=_fm_up_fg, relief=tk.FLAT, bd=0, pady=6, cursor="hand2", width=10)
         btn_upload.pack(pady=(100, 10))
-        btn_download = tk.Button(mid_frame, text=_("Nhận về\n<<"), font=("Segoe UI", 10, "bold"), bg="#4CAF50", fg="white", width=10)
+        btn_download = tk.Button(mid_frame, text=_("Nhận về\n<<"), font=("Segoe UI", 10, "bold"),
+                                 bg=_fm_dl_bg, fg=_fm_dl_fg, activeforeground=_fm_dl_fg, relief=tk.FLAT, bd=0, pady=6, cursor="hand2", width=10)
         btn_download.pack(pady=10)
 
-        right_frame = tk.Frame(top, bg="#E5E5E5")
-        right_frame.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True, padx=5, pady=5)
+        right_frame = tk.Frame(top, bg=_fm_card, highlightthickness=1,
+                               highlightbackground="#00EEFF" if _fm_theme == "neon" else ("#4F8BFF" if _fm_theme == "space" else _fm_div))
+        right_frame.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True, padx=6, pady=6)
 
         # --- Left Pane (Local) ---
-        tk.Label(left_frame, text=_("Máy của bạn (Local)"), font=("Segoe UI", 10, "bold"), bg="#E5E5E5").pack()
-        local_nav = tk.Frame(left_frame, bg="#E5E5E5")
-        local_nav.pack(fill=tk.X, pady=2)
+        tk.Label(left_frame, text=_("Máy của bạn (Local)"), font=("Segoe UI", 10, "bold"), bg=_fm_card, fg=_fm_hdr_l).pack(pady=(6, 2))
+        local_nav = tk.Frame(left_frame, bg=_fm_card)
+        local_nav.pack(fill=tk.X, padx=6, pady=4)
 
         def get_fm_config_path():
             import sys
@@ -452,7 +500,8 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
             except Exception:
                 pass
 
-        local_entry = tk.Entry(local_nav)
+        local_entry = tk.Entry(local_nav, bg=_fm_ent_bg, fg=_fm_ent_fg, insertbackground=_fm_ent_fg,
+                               relief=tk.FLAT, highlightthickness=1, highlightbackground=_fm_div, highlightcolor=_fm_hdr_l)
         
         last_dir = load_last_local_dir()
         if not last_dir or not os.path.exists(last_dir):
@@ -470,28 +519,29 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
         def show_properties_dialog(name, item_type, location, size_bytes, file_count=None, folder_count=None, modified_time=None):
             """Show a properties dialog for a file or folder."""
             w, h = 400, 380
-            # Removed dim overlay to see background
-            dlg = tk.Frame(top, bg="#F0F0F0", highlightbackground="#0078D7", highlightthickness=2)
+            _p_bd = "#00EEFF" if _fm_theme == "neon" else ("#8B5CF6" if _fm_theme == "space" else ("#45475A" if _fm_theme == "mocha" else _fm_pal["btn_color"]))
+            _p_hdr_bg = "#141028" if _fm_theme == "neon" else ("#1B0F3B" if _fm_theme == "space" else ("#FAB387" if _fm_theme == "mocha" else _fm_pal["btn_color"]))
+            _p_hdr_fg = "#00F0FF" if _fm_theme == "neon" else ("#D8B4FE" if _fm_theme == "space" else ("#11111B" if _fm_theme == "mocha" else "#FFFFFF"))
+            dlg = tk.Frame(top, bg=_fm_card, highlightbackground=_p_bd, highlightthickness=2)
             dlg.place(relx=0.5, rely=0.5, anchor=tk.CENTER, width=w, height=h)
-            
             dlg.lift()
 
             # Title bar
-            title_frame = tk.Frame(dlg, bg="#0078D7", height=40)
+            title_frame = tk.Frame(dlg, bg=_p_hdr_bg, height=40)
             title_frame.pack(fill=tk.X)
             title_frame.pack_propagate(False)
-            tk.Label(title_frame, text=f"  📋 {name}", font=("Segoe UI", 11, "bold"), bg="#0078D7", fg="white", anchor="w").pack(fill=tk.X, padx=5, pady=8)
+            tk.Label(title_frame, text=f"  📋 {name}", font=("Segoe UI", 11, "bold"), bg=_p_hdr_bg, fg=_p_hdr_fg, anchor="w").pack(fill=tk.X, padx=5, pady=8)
 
             # Content
-            content_frame = tk.Frame(dlg, bg="#F0F0F0")
+            content_frame = tk.Frame(dlg, bg=_fm_card)
             content_frame.pack(fill=tk.BOTH, expand=True, padx=15, pady=10)
 
             row = 0
             def add_row(label_text, value_text, bold_value=False):
                 nonlocal row
-                tk.Label(content_frame, text=label_text, font=("Segoe UI", 9, "bold"), bg="#F0F0F0", fg="#333", anchor="w").grid(row=row, column=0, sticky="w", pady=4, padx=(0, 10))
+                tk.Label(content_frame, text=label_text, font=("Segoe UI", 9, "bold"), bg=_fm_card, fg=_fm_sub, anchor="w").grid(row=row, column=0, sticky="w", pady=4, padx=(0, 10))
                 font_style = ("Segoe UI", 9, "bold") if bold_value else ("Segoe UI", 9)
-                lbl = tk.Label(content_frame, text=value_text, font=font_style, bg="#F0F0F0", fg="#111", anchor="w", wraplength=250, justify="left")
+                lbl = tk.Label(content_frame, text=value_text, font=font_style, bg=_fm_card, fg=_fm_txt, anchor="w", wraplength=250, justify="left")
                 lbl.grid(row=row, column=1, sticky="w", pady=4)
                 row += 1
                 return lbl
@@ -499,14 +549,14 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
             add_row(_("Tên:"), name)
 
             # Separator
-            sep1 = tk.Frame(content_frame, bg="#CCC", height=1)
+            sep1 = tk.Frame(content_frame, bg=_fm_div, height=1)
             sep1.grid(row=row, column=0, columnspan=2, sticky="ew", pady=6)
             row += 1
 
             add_row(_("Loại:"), item_type)
             add_row(_("Vị trí:"), location)
 
-            sep2 = tk.Frame(content_frame, bg="#CCC", height=1)
+            sep2 = tk.Frame(content_frame, bg=_fm_div, height=1)
             sep2.grid(row=row, column=0, columnspan=2, sticky="ew", pady=6)
             row += 1
 
@@ -516,7 +566,7 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
                 add_row(_("Chứa:"), _("Tệp: {file_count}, Thư mục: {folder_count}").format(file_count=file_count, folder_count=folder_count))
 
             if modified_time:
-                sep3 = tk.Frame(content_frame, bg="#CCC", height=1)
+                sep3 = tk.Frame(content_frame, bg=_fm_div, height=1)
                 sep3.grid(row=row, column=0, columnspan=2, sticky="ew", pady=6)
                 row += 1
                 add_row(_("Sửa đổi:"), modified_time)
@@ -528,9 +578,10 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
                 dlg.destroy()
                 return "break"
             
-            btn_frame = tk.Frame(dlg, bg="#F0F0F0")
+            btn_frame = tk.Frame(dlg, bg=_fm_card)
             btn_frame.pack(fill=tk.X, padx=15, pady=(0, 10))
-            btn_close_props = ttk.Button(btn_frame, text=_("Đóng"), command=_close_props, width=12)
+            btn_close_props = tk.Button(btn_frame, text=_("Đóng"), command=_close_props, width=12, font=("Segoe UI", 9, "bold"),
+                                        bg=_fm_owner.btn_cancel_bg, fg=_fm_owner.btn_cancel_fg, relief=tk.FLAT, bd=0, pady=4, cursor="hand2")
             btn_close_props.pack(side=tk.RIGHT)
             btn_close_props.bind("<Return>", _close_props)
             btn_close_props.bind("<KP_Enter>", _close_props)
@@ -615,17 +666,19 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
             local_entry.insert(0, parent)
             refresh_local()
 
-        tk.Button(local_nav, text=_("⬆ Lên"), command=go_up_local).pack(side=tk.LEFT)
-        local_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2)
+        tk.Button(local_nav, text=_("⬆ Lên"), command=go_up_local, bg=_fm_nav_btn_bg, fg=_fm_nav_btn_fg,
+                  relief=tk.FLAT, bd=0, padx=8, pady=2, cursor="hand2").pack(side=tk.LEFT)
+        local_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=4, ipady=2)
         local_entry.bind("<Return>", lambda e: (refresh_local(), "break")[1])
         local_entry.bind("<KP_Enter>", lambda e: (refresh_local(), "break")[1])
-        tk.Button(local_nav, text=_("Đi"), command=refresh_local).pack(side=tk.LEFT)
+        tk.Button(local_nav, text=_("Đi"), command=refresh_local, bg=_fm_nav_btn_bg, fg=_fm_nav_btn_fg,
+                  relief=tk.FLAT, bd=0, padx=8, pady=2, cursor="hand2").pack(side=tk.LEFT)
 
-        local_tree_frame = tk.Frame(left_frame, bd=1, relief=tk.SUNKEN)
-        local_tree_frame.pack(fill=tk.BOTH, expand=True)
-        local_scrollbar = tk.Scrollbar(local_tree_frame, orient="vertical", width=16)
+        local_tree_frame = tk.Frame(left_frame, bg=_fm_ent_bg, bd=0, highlightthickness=1, highlightbackground=_fm_div)
+        local_tree_frame.pack(fill=tk.BOTH, expand=True, padx=6, pady=(0, 6))
+        local_scrollbar = ttk.Scrollbar(local_tree_frame, orient="vertical")
         local_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
-        local_tree = ttk.Treeview(local_tree_frame, columns=("size", "type", "raw_size"), show="tree headings", yscrollcommand=local_scrollbar.set)
+        local_tree = ttk.Treeview(local_tree_frame, columns=("size", "type", "raw_size"), show="tree headings", yscrollcommand=local_scrollbar.set, style="ERD.Treeview")
         local_tree.heading("#0", text=_("Tên"))
         local_tree.heading("size", text=_("Kích thước"))
         local_tree.heading("type", text=_("Loại"))
@@ -666,7 +719,7 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
         local_tree.bind("<Delete>", lambda e: (local_action("delete"), "break")[1])
         local_tree.bind("<BackSpace>", _handle_bs_local)
 
-        local_menu = tk.Menu(top, tearoff=0)
+        local_menu = tk.Menu(top, tearoff=0, bg=_fm_card, fg=_fm_txt, activebackground=_fm_pal["btn_color"], activeforeground="#11111B" if _fm_theme == "mocha" else "#FFFFFF")
         def local_action(action):
             try:
                 current_dir = local_entry.get()
@@ -816,10 +869,11 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
                                             np_win.attributes('-alpha', 1.0)
                                         else:
                                             np_win.deiconify()
+                                    np_win.configure(bg=_fm_card)
                                     np_win.lift()
                                     np_win.focus_force()
-                                    text_area = tk.Text(np_win, wrap="word", font=("Consolas", 11))
-                                    text_area.pack(expand=True, fill="both")
+                                    text_area = tk.Text(np_win, wrap="word", font=("Consolas", 11), bg=_fm_ent_bg, fg=_fm_ent_fg, insertbackground=_fm_ent_fg, relief=tk.FLAT, bd=6)
+                                    text_area.pack(expand=True, fill="both", padx=6, pady=(6, 0))
                                     text_area.insert("1.0", file_content)
                                     def make_save(fp, ta, win):
                                         def save_file():
@@ -831,7 +885,7 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
                                                 messagebox.showerror(_("Lỗi"), _("Không thể lưu: {e}").format(e=e), parent=win)
                                         return save_file
                                     _save_local_fn = make_save(full_path, text_area, np_win)
-                                    tk.Button(np_win, text=_("Lưu"), command=_save_local_fn, bg="green", fg="white", font=("Arial", 10, "bold")).pack(pady=5)
+                                    tk.Button(np_win, text=_("Lưu"), command=_save_local_fn, bg=_fm_dl_bg, fg=_fm_dl_fg, relief=tk.FLAT, padx=16, pady=4, font=("Segoe UI", 10, "bold"), cursor="hand2").pack(pady=6)
                                     np_win.bind("<Escape>", lambda e, w=np_win: (w.destroy(), "break")[1])
                                     np_win.bind("<Control-s>", lambda e, fn=_save_local_fn: (fn(), "break")[1])
                                     np_win.bind("<Control-S>", lambda e, fn=_save_local_fn: (fn(), "break")[1])
@@ -896,11 +950,12 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
         local_tree.bind("<Control-A>", select_all_local)
 
         # --- Right Pane (Remote) ---
-        tk.Label(right_frame, text=_("Máy điều khiển (Remote Host)"), font=("Segoe UI", 10, "bold"), bg="#E5E5E5").pack()
-        remote_nav = tk.Frame(right_frame, bg="#E5E5E5")
-        remote_nav.pack(fill=tk.X, pady=2)
+        tk.Label(right_frame, text=_("Máy điều khiển (Remote Host)"), font=("Segoe UI", 10, "bold"), bg=_fm_card, fg=_fm_hdr_r).pack(pady=(6, 2))
+        remote_nav = tk.Frame(right_frame, bg=_fm_card)
+        remote_nav.pack(fill=tk.X, padx=6, pady=4)
 
-        remote_entry = tk.Entry(remote_nav)
+        remote_entry = tk.Entry(remote_nav, bg=_fm_ent_bg, fg=_fm_ent_fg, insertbackground=_fm_ent_fg,
+                                relief=tk.FLAT, highlightthickness=1, highlightbackground=_fm_div, highlightcolor=_fm_hdr_r)
         
         try:
             import core.viewer
@@ -996,10 +1051,11 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
                                 np_win.attributes('-alpha', 1.0)
                             else:
                                 np_win.deiconify()
+                        np_win.configure(bg=_fm_card)
                         np_win.lift()
                         np_win.focus_force()
-                        text_area = tk.Text(np_win, wrap="word", font=("Consolas", 11))
-                        text_area.pack(expand=True, fill="both")
+                        text_area = tk.Text(np_win, wrap="word", font=("Consolas", 11), bg=_fm_ent_bg, fg=_fm_ent_fg, insertbackground=_fm_ent_fg, relief=tk.FLAT, bd=6)
+                        text_area.pack(expand=True, fill="both", padx=6, pady=(6, 0))
                         text_area.insert("1.0", content)
                     except Exception as ex:
                         messagebox.showerror(_("Lỗi Code"), _("Lỗi tạo Notepad: {ex}").format(ex=ex), parent=top)
@@ -1008,7 +1064,7 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
                         req = {"type": "request_write_text_file", "path": path, "content": text_area.get("1.0", "end-1c")}
                         send_event(req)
                         messagebox.showinfo(_("Thông báo"), _("Đã gửi yêu cầu lưu tệp tới thiết bị điều khiển."), parent=np_win)
-                    tk.Button(np_win, text=_("Lưu"), command=save_remote_file, bg="green", fg="white", font=("Arial", 10, "bold")).pack(pady=5)
+                    tk.Button(np_win, text=_("Lưu"), command=save_remote_file, bg=_fm_dl_bg, fg=_fm_dl_fg, relief=tk.FLAT, padx=16, pady=4, font=("Segoe UI", 10, "bold"), cursor="hand2").pack(pady=6)
                     np_win.bind("<Escape>", lambda e, w=np_win: (w.destroy(), "break")[1])
                     np_win.bind("<Control-s>", lambda e: (save_remote_file(), "break")[1])
                     np_win.bind("<Control-S>", lambda e: (save_remote_file(), "break")[1])
@@ -1222,17 +1278,19 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
                 remote_entry.insert(0, parent)
                 request_remote_dir(parent)
 
-        tk.Button(remote_nav, text=_("⬆ Lên"), command=go_up_remote).pack(side=tk.LEFT)
-        remote_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2)
+        tk.Button(remote_nav, text=_("⬆ Lên"), command=go_up_remote, bg=_fm_nav_btn_bg, fg=_fm_nav_btn_fg,
+                  relief=tk.FLAT, bd=0, padx=8, pady=2, cursor="hand2").pack(side=tk.LEFT)
+        remote_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=4, ipady=2)
         remote_entry.bind("<Return>", lambda e: (request_remote_dir(remote_entry.get()), "break")[1])
         remote_entry.bind("<KP_Enter>", lambda e: (request_remote_dir(remote_entry.get()), "break")[1])
-        tk.Button(remote_nav, text=_("Đi"), command=lambda: request_remote_dir(remote_entry.get())).pack(side=tk.LEFT)
+        tk.Button(remote_nav, text=_("Đi"), command=lambda: request_remote_dir(remote_entry.get()), bg=_fm_nav_btn_bg, fg=_fm_nav_btn_fg,
+                  relief=tk.FLAT, bd=0, padx=8, pady=2, cursor="hand2").pack(side=tk.LEFT)
 
-        remote_tree_frame = tk.Frame(right_frame, bd=1, relief=tk.SUNKEN)
-        remote_tree_frame.pack(fill=tk.BOTH, expand=True)
-        remote_scrollbar = tk.Scrollbar(remote_tree_frame, orient="vertical", width=16)
+        remote_tree_frame = tk.Frame(right_frame, bg=_fm_ent_bg, bd=0, highlightthickness=1, highlightbackground=_fm_div)
+        remote_tree_frame.pack(fill=tk.BOTH, expand=True, padx=6, pady=(0, 6))
+        remote_scrollbar = ttk.Scrollbar(remote_tree_frame, orient="vertical")
         remote_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
-        remote_tree = ttk.Treeview(remote_tree_frame, columns=("size", "type", "raw_size"), show="tree headings", yscrollcommand=remote_scrollbar.set)
+        remote_tree = ttk.Treeview(remote_tree_frame, columns=("size", "type", "raw_size"), show="tree headings", yscrollcommand=remote_scrollbar.set, style="ERD.Treeview")
         remote_tree.heading("#0", text=_("Tên"))
         remote_tree.heading("size", text=_("Kích thước"))
         remote_tree.heading("type", text=_("Loại"))
@@ -1268,7 +1326,7 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
         remote_tree.bind("<Delete>", lambda e: (remote_action("delete"), "break")[1])
         remote_tree.bind("<BackSpace>", _handle_bs_remote)
 
-        remote_menu = tk.Menu(top, tearoff=0)
+        remote_menu = tk.Menu(top, tearoff=0, bg=_fm_card, fg=_fm_txt, activebackground=_fm_pal["btn_color"], activeforeground="#11111B" if _fm_theme == "mocha" else "#FFFFFF")
         def remote_action(action):
             current_dir = remote_entry.get()
             sep = "/" if "/" in current_dir else ("\\" if "\\" in current_dir else "/")
