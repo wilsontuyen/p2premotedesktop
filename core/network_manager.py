@@ -971,13 +971,32 @@ class NetworkMixin:
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y, padx=(0, 6), pady=8)
 
         def _on_mousewheel(event):
-            tf = active_frame_box[0]
-            if tf and tf.winfo_exists() and tf.winfo_reqheight() <= canvas.winfo_height():
-                canvas.coords(canvas_win_id, 0, 0)
-                canvas.yview_moveto(0.0)
-                return
-            canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+            try:
+                if not dialog.winfo_exists() or not canvas.winfo_exists():
+                    return
+                mx, my = dialog.winfo_pointerxy()
+                dx, dy = dialog.winfo_rootx(), dialog.winfo_rooty()
+                dw, dh = dialog.winfo_width(), dialog.winfo_height()
+                if not (dx <= mx <= dx + dw and dy <= my <= dy + dh):
+                    return
+                tf = active_frame_box[0]
+                if tf and tf.winfo_exists() and tf.winfo_reqheight() <= canvas.winfo_height():
+                    canvas.coords(canvas_win_id, 0, 0)
+                    canvas.yview_moveto(0.0)
+                    return
+                if getattr(event, "num", None) == 4:
+                    canvas.yview_scroll(-1, "units")
+                elif getattr(event, "num", None) == 5:
+                    canvas.yview_scroll(1, "units")
+                elif getattr(event, "delta", 0):
+                    step = -1 if sys.platform == "darwin" and event.delta > 0 else (1 if sys.platform == "darwin" else int(-1 * (event.delta / 120)))
+                    canvas.yview_scroll(step, "units")
+            except Exception:
+                pass
         canvas.bind_all("<MouseWheel>", _on_mousewheel)
+        if sys.platform.startswith("linux"):
+            canvas.bind_all("<Button-4>", _on_mousewheel)
+            canvas.bind_all("<Button-5>", _on_mousewheel)
 
         # Status label (sẽ được pack neo dưới đáy trước list_outer cùng btn_frame)
         status_label = make_ctk_label(dialog, text="", app=self, fg=self.text_gray, bg_fallback=self.bg_color,
@@ -3039,6 +3058,9 @@ class NetworkMixin:
                 auto_probe_timer[0] = None
             try:
                 canvas.unbind_all("<MouseWheel>")
+                if sys.platform.startswith("linux"):
+                    canvas.unbind_all("<Button-4>")
+                    canvas.unbind_all("<Button-5>")
             except: pass
             dialog.destroy()
             try:
@@ -3308,12 +3330,19 @@ class NetworkMixin:
         dialog.bind("<Tab>", lambda e: _cycle_lan_tab(1))
         dialog.bind("<Shift-Tab>", lambda e: _cycle_lan_tab(-1))
         if sys.platform != "win32":
-            dialog.bind("<ISO_Left_Tab>", lambda e: _cycle_lan_tab(-1))
+            try:
+                dialog.bind("<ISO_Left_Tab>", lambda e: _cycle_lan_tab(-1))
+            except Exception:
+                pass
         dialog.bind("<Left>", lambda e: _on_lan_left_right(-1, e))
         dialog.bind("<Right>", lambda e: _on_lan_left_right(1, e))
         dialog.bind("<F2>", _on_lan_f2)
         dialog.bind("<Delete>", _on_lan_delete)
-        dialog.bind("<App>", _on_lan_context_key)
+        for _ctx_seq in (("<App>",) if sys.platform == "win32" else ("<Menu>",)):
+            try:
+                dialog.bind(_ctx_seq, _on_lan_context_key)
+            except Exception:
+                pass
         dialog.bind("<Shift-F10>", _on_lan_context_key)
 
         canvas.bind("<space>", _on_lan_space)

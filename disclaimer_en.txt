@@ -1,0 +1,17 @@
+﻿DISCLAIMER
+
+Easy Remote Desktop is provided free of charge, "AS IS" and "WITH ALL FAULTS", to help with remote computer access only when the user is authorized. The author makes no warranty that the software is error-free, uninterrupted, fit for a particular purpose, or free of false antivirus alerts.
+
+In no event shall the author be liable for any direct, indirect, incidental, special, or consequential damages (including data loss, business interruption, hardware damage, lost profits, or third-party claims) arising from downloading, installing, distributing, or using this software — even if advised of the possibility of such damages. Use is at your own risk.
+
+LAWFUL USE AND CONSENT
+
+This is not a covert surveillance, stalking, or unauthorized-access tool. You may install and connect only to a device (computer, phone, or other equipment) if you:
+- are the lawful owner or administrator of that device, or
+- have clear, voluntary consent from the device owner / user.
+
+It is prohibited to use this software to: monitor others without their knowledge or consent; install it secretly; take control without authorization; collect data, images, audio, or personal information unlawfully; or otherwise violate applicable law (including privacy, cybersecurity, and unauthorized system-access rules).
+
+Any misuse is solely the user's responsibility. The author does not condone, support, or accept civil or criminal liability for unlawful use. You must comply with the laws of the place where you operate.
+
+Downloading, installing, or using this software means you have read, understood, and accepted this disclaimer. If you do not agree, cancel installation and stop using the software.

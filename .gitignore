@@ -50,6 +50,8 @@ test_clipboard_copy.txt
 *.txt
 !requirements.txt
 !xp_host/requirements_xp.txt
+!disclaimer_vi.txt
+!disclaimer_en.txt
 Logs/
 xp_prefs.json
 .venv_xp32/

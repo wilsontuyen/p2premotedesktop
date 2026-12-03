@@ -622,7 +622,13 @@ class SavedListMixin:
                 dw = dialog.winfo_width()
                 dh = dialog.winfo_height()
                 if dx <= mx <= dx + dw and dy <= my <= dy + dh:
-                    canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+                    if getattr(event, "num", None) == 4:
+                        canvas.yview_scroll(-1, "units")
+                    elif getattr(event, "num", None) == 5:
+                        canvas.yview_scroll(1, "units")
+                    elif getattr(event, "delta", 0):
+                        step = -1 if sys.platform == "darwin" and event.delta > 0 else (1 if sys.platform == "darwin" else int(-1 * (event.delta / 120)))
+                        canvas.yview_scroll(step, "units")
             except Exception:
                 pass
 
@@ -631,6 +637,9 @@ class SavedListMixin:
             try:
                 if canvas.winfo_exists():
                     canvas.bind_all("<MouseWheel>", _on_mousewheel)
+                    if sys.platform.startswith("linux"):
+                        canvas.bind_all("<Button-4>", _on_mousewheel)
+                        canvas.bind_all("<Button-5>", _on_mousewheel)
             except Exception:
                 pass
 
@@ -638,6 +647,9 @@ class SavedListMixin:
             """Gỡ mousewheel binding khi dialog đóng."""
             try:
                 canvas.unbind_all("<MouseWheel>")
+                if sys.platform.startswith("linux"):
+                    canvas.unbind_all("<Button-4>")
+                    canvas.unbind_all("<Button-5>")
             except Exception:
                 pass
 
@@ -1583,12 +1595,19 @@ class SavedListMixin:
         dialog.bind("<Tab>", lambda e: _cycle_tab(1))
         dialog.bind("<Shift-Tab>", lambda e: _cycle_tab(-1))
         if sys.platform != "win32":
-            dialog.bind("<ISO_Left_Tab>", lambda e: _cycle_tab(-1))
+            try:
+                dialog.bind("<ISO_Left_Tab>", lambda e: _cycle_tab(-1))
+            except Exception:
+                pass
         dialog.bind("<Left>", lambda e: _on_left_right(-1, e))
         dialog.bind("<Right>", lambda e: _on_left_right(1, e))
         dialog.bind("<Delete>", _on_delete)
         dialog.bind("<F2>", _on_f2)
-        dialog.bind("<App>", _on_context_key)
+        for _ctx_seq in (("<App>",) if sys.platform == "win32" else ("<Menu>",)):
+            try:
+                dialog.bind(_ctx_seq, _on_context_key)
+            except Exception:
+                pass
         dialog.bind("<Shift-F10>", _on_context_key)
         dialog.bind("<Control-f>", _focus_search)
         dialog.bind("<Control-F>", _focus_search)

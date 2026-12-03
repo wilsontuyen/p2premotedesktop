@@ -555,7 +555,10 @@ def setup_panel_keyboard_nav(root_win, ordered_widgets, default_focus=None):
                 tw.bind("<Tab>", lambda e, cw=w: _step(cw, 1))
                 tw.bind("<Shift-Tab>", lambda e, cw=w: _step(cw, -1))
                 if sys.platform != "win32":
-                    tw.bind("<ISO_Left_Tab>", lambda e, cw=w: _step(cw, -1))
+                    try:
+                        tw.bind("<ISO_Left_Tab>", lambda e, cw=w: _step(cw, -1))
+                    except Exception:
+                        pass
                 if not isinstance(w, (tk.Entry, ttk.Entry)):
                     tw.bind("<Right>", lambda e, cw=w: _step(cw, 1))
                     tw.bind("<Left>", lambda e, cw=w: _step(cw, -1))

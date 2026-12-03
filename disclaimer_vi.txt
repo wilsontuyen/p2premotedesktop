@@ -1,0 +1,17 @@
+﻿TUYÊN BỐ MIỄN TRỪ TRÁCH NHIỆM
+
+Phần mềm Easy Remote Desktop được cung cấp hoàn toàn miễn phí, dưới dạng "như hiện có" (AS IS) và "kèm mọi lỗi", nhằm hỗ trợ truy cập máy tính từ xa khi người dùng đã được phép. Tác giả không bảo đảm phần mềm không có lỗi, hoạt động liên tục, phù hợp một mục đích cụ thể, hay không bị phần mềm diệt virus cảnh báo nhầm.
+
+Trong mọi trường hợp, tác giả không chịu trách nhiệm đối với thiệt hại trực tiếp, gián tiếp, ngẫu nhiên, đặc biệt hay hệ quả (bao gồm mất dữ liệu, gián đoạn công việc, hỏng hóc thiết bị, tổn thất lợi nhuận, khiếu nại của bên thứ ba) phát sinh từ việc tải, cài đặt, phân phối hoặc sử dụng phần mềm — kể cả khi đã được thông báo về khả năng thiệt hại. Người dùng tự chịu mọi rủi ro.
+
+SỬ DỤNG HỢP PHÁP VÀ CÓ SỰ ĐỒNG Ý
+
+Đây không phải công cụ theo dõi, giám sát lén hay xâm nhập trái phép. Người dùng chỉ được cài đặt và kết nối tới thiết bị (máy tính, điện thoại hoặc thiết bị khác) khi:
+- là chủ sở hữu / người quản trị hợp pháp của thiết bị đó, hoặc
+- đã có sự đồng ý rõ ràng, tự nguyện của chủ thiết bị / người dùng thiết bị.
+
+Nghiêm cấm dùng phần mềm để: theo dõi người khác khi họ không biết hoặc không đồng ý; cài lén; chiếm quyền điều khiển; thu thập dữ liệu, hình ảnh, âm thanh hoặc thông tin cá nhân trái phép; hoặc bất kỳ hành vi nào trái pháp luật (tại Việt Nam gồm các quy định về bí mật đời tư, an ninh mạng và xâm nhập trái phép hệ thống thông tin).
+
+Mọi hành vi lạm dụng do người dùng thực hiện. Tác giả không khuyến khích, không hỗ trợ và không chịu trách nhiệm dân sự hay hình sự đối với việc sử dụng trái phép. Người dùng có trách nhiệm tuân thủ pháp luật nơi mình hoạt động.
+
+Việc tải, cài đặt hoặc sử dụng phần mềm được hiểu là bạn đã đọc, hiểu và chấp nhận toàn bộ tuyên bố này. Nếu không đồng ý, hãy hủy cài đặt và ngừng sử dụng.
