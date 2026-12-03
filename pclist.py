@@ -500,6 +500,7 @@ class SavedListMixin:
         _cur_theme = getattr(self, "_last_applied_theme", "")
         _is_neon = (_cur_theme == "neon")
         _is_space = (_cur_theme == "space")
+        _is_cyber = (_cur_theme == "cyber")
         _is_mocha = (_cur_theme == "mocha")
         dialog = tk.Toplevel(self)
         dialog.withdraw()  # Ẩn ngay khi khởi tạo để tránh bị nháy ở góc trên bên trái màn hình
@@ -520,7 +521,7 @@ class SavedListMixin:
         dialog.minsize(440, 380)
 
         # Top title
-        _saved_title_col = "#00F0FF" if _is_neon else ("#D8B4FE" if _is_space else ("#CBA6F7" if _is_mocha else self.btn_color))
+        _saved_title_col = "#00F0FF" if _is_neon else ("#D8B4FE" if _is_space else ("#FFFFFF" if _is_cyber else ("#CBA6F7" if _is_mocha else self.btn_color)))
         lbl_title = make_ctk_label(dialog, text=_("DANH SÁCH MÁY TÍNH ĐÃ LƯU"), app=self, fg=_saved_title_col,
                                    bg_fallback=self.bg_color, font_size=17, bold=True)
         lbl_title.pack(pady=(14, 8))
@@ -529,9 +530,9 @@ class SavedListMixin:
         search_frame = make_ctk_card(dialog, app=self, fg_color="transparent", corner_radius=0)
         search_frame.pack(fill=tk.X, padx=18, pady=(0, 8))
 
-        _search_bg = "#080B1A" if _is_neon else ("#050716" if _is_space else ("#2A293B" if _is_mocha else self.entry_bg))
-        _search_bd = "#7B2CBF" if _is_neon else ("#4C1D95" if _is_space else ("#45475A" if _is_mocha else self.divider_color))
-        _search_focus = "#00F0FF" if _is_neon else ("#60A5FA" if _is_space else ("#89DCEB" if _is_mocha else self.btn_color))
+        _search_bg = "#080B1A" if _is_neon else ("#050716" if _is_space else ("#03071F" if _is_cyber else ("#2A293B" if _is_mocha else self.entry_bg)))
+        _search_bd = "#7B2CBF" if _is_neon else ("#4C1D95" if _is_space else ("#7E12EB" if _is_cyber else ("#45475A" if _is_mocha else self.divider_color)))
+        _search_focus = "#00F0FF" if _is_neon else ("#60A5FA" if _is_space else ("#9FEF00" if _is_cyber else ("#89DCEB" if _is_mocha else self.btn_color)))
         search_inner = make_ctk_card(search_frame, app=self, fg_color=_search_bg, corner_radius=12,
                                      border_width=2, border_color=_search_bd, height=38)
         search_inner.pack(fill=tk.X)
@@ -588,10 +589,10 @@ class SavedListMixin:
             self.save_saved_computers(lst)
 
         # Container bo góc cho danh sách (pack ở cuối sau bottom_frame để không bị đè)
-        _list_bd = "#FF3D94" if _is_neon else ("#B845FF" if _is_space else ("#45475A" if _is_mocha else self.divider_color))
+        _list_bd = "#FF3D94" if _is_neon else ("#B845FF" if _is_space else ("#E291FA" if _is_cyber else ("#45475A" if _is_mocha else self.divider_color)))
         list_container = make_ctk_card(
             dialog, app=self, fg_color=self.card_color, corner_radius=14,
-            border_width=2 if (_is_neon or _is_space) else 1, border_color=_list_bd
+            border_width=2 if (_is_neon or _is_space or _is_cyber) else 1, border_color=_list_bd
         )
 
         # Canvas & Scrollbar for scrollable area
@@ -1413,9 +1414,9 @@ class SavedListMixin:
         def open_add_dialog():
             self.open_add_computer_dialog_with_vals("", "", parent_win=dialog, on_save=refresh_list)
 
-        _ref_bg = "#00D4FF" if _is_neon else ("#3B82F6" if _is_space else ("#A6E3A1" if _is_mocha else "#2ECC71"))
-        _ref_hover = "#42E8FF" if _is_neon else ("#60A5FA" if _is_space else ("#8BD885" if _is_mocha else "#27AE60"))
-        _ref_fg = "#061826" if _is_neon else ("#FFFFFF" if _is_space else ("#11111B" if _is_mocha else "#FFFFFF"))
+        _ref_bg = "#00D4FF" if _is_neon else ("#3B82F6" if _is_space else ("#8CE60A" if _is_cyber else ("#A6E3A1" if _is_mocha else "#2ECC71")))
+        _ref_hover = "#42E8FF" if _is_neon else ("#60A5FA" if _is_space else ("#A8F52C" if _is_cyber else ("#8BD885" if _is_mocha else "#27AE60")))
+        _ref_fg = "#061826" if _is_neon else ("#FFFFFF" if _is_space else ("#071A00" if _is_cyber else ("#11111B" if _is_mocha else "#FFFFFF")))
 
         def start_refresh_cooldown():
             seconds_left = 30
@@ -1447,6 +1448,11 @@ class SavedListMixin:
             btn_add = make_ctk_button(
                 bottom_frame, _("+ Thêm Mới"), open_add_dialog, app=self, height=36,
                 gradient_stops=("#2563EB", "#6D28D9", "#C026D3"), text_color="#FFFFFF",
+            )
+        elif _is_cyber:
+            btn_add = make_ctk_button(
+                bottom_frame, _("+ Thêm Mới"), open_add_dialog, app=self, height=36,
+                gradient_stops=("#4C06A8", "#7E12EB", "#C837FF"), text_color="#FFFFFF",
             )
         elif _is_mocha:
             btn_add = make_ctk_button(

@@ -247,6 +247,7 @@ def setup_linux_ui(self):
         theme_menu.add_radiobutton(label=_("Đỏ"), variable=self.current_theme, value="red", command=self.change_theme)
         theme_menu.add_radiobutton(label=_("Neon"), variable=self.current_theme, value="neon", command=self.change_theme)
         theme_menu.add_radiobutton(label=_("Space"), variable=self.current_theme, value="space", command=self.change_theme)
+        theme_menu.add_radiobutton(label=_("Cyber"), variable=self.current_theme, value="cyber", command=self.change_theme)
         theme_menu.add_radiobutton(label=_("Mocha"), variable=self.current_theme, value="mocha", command=self.change_theme)
         theme_menu.add_separator()
         theme_menu.add_radiobutton(label=_("Tùy chỉnh"), variable=self.current_theme, value="custom", command=self.change_theme)

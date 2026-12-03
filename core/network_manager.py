@@ -737,6 +737,7 @@ class NetworkMixin:
         _cur_theme = getattr(self, "_last_applied_theme", "")
         _is_neon = (_cur_theme == "neon")
         _is_space = (_cur_theme == "space")
+        _is_cyber = (_cur_theme == "cyber")
         _is_mocha = (_cur_theme == "mocha")
         dialog = tk.Toplevel(self)
         dialog.withdraw()  # Ẩn tạm thời để tính toán kích thước/vị trí tránh nháy hình
@@ -778,8 +779,8 @@ class NetworkMixin:
         dialog.focus_force()
 
         # Title
-        _lan_hdr_col = "#00F0FF" if _is_neon else ("#D8B4FE" if _is_space else ("#CBA6F7" if _is_mocha else self.btn_color))
-        _lan_sub_col = "#FF5593" if _is_neon else ("#818CF8" if _is_space else ("#F5B895" if _is_mocha else self.text_gray))
+        _lan_hdr_col = "#00F0FF" if _is_neon else ("#D8B4FE" if _is_space else ("#FFFFFF" if _is_cyber else ("#CBA6F7" if _is_mocha else self.btn_color)))
+        _lan_sub_col = "#FF5593" if _is_neon else ("#818CF8" if _is_space else ("#9FEF00" if _is_cyber else ("#F5B895" if _is_mocha else self.text_gray)))
         lbl_title = make_ctk_label(dialog, text=_("📡 MÁY TÍNH TRONG MẠNG LAN & VPN"), app=self,
                                    fg=_lan_hdr_col, bg_fallback=self.bg_color, font_size=17, bold=True)
         lbl_title.pack(pady=(12, 2))
@@ -882,11 +883,11 @@ class NetworkMixin:
             init_start, init_end = default_start, default_end
 
         # IP Range Toolbar bo góc hiện đại
-        toolbar_bg = "#151026" if _is_neon else ("#100B29" if _is_space else ("#181825" if _is_mocha else getattr(self, 'card_color', '#252836')))
+        toolbar_bg = "#151026" if _is_neon else ("#100B29" if _is_space else ("#290B65" if _is_cyber else ("#181825" if _is_mocha else getattr(self, 'card_color', '#252836'))))
         vpn_toolbar = make_ctk_card(
             dialog, app=self, fg_color=toolbar_bg, corner_radius=12,
-            border_width=1 if (_is_neon or _is_space or _is_mocha) else 0,
-            border_color="#FF3D94" if _is_neon else ("#B845FF" if _is_space else ("#45475A" if _is_mocha else None)),
+            border_width=1 if (_is_neon or _is_space or _is_cyber or _is_mocha) else 0,
+            border_color="#FF3D94" if _is_neon else ("#B845FF" if _is_space else ("#E291FA" if _is_cyber else ("#45475A" if _is_mocha else None))),
         )
         vpn_toolbar.pack(fill=tk.X, padx=18, pady=(0, 6))
 
@@ -902,6 +903,11 @@ class NetworkMixin:
             btn_vpn_scan = make_ctk_button(
                 tb_inner, _("🔍 Quét dải IP"), None, app=self,
                 gradient_stops=("#2563EB", "#6D28D9", "#C026D3"), text_color="#FFFFFF", height=32, font_size=12
+            )
+        elif _is_cyber:
+            btn_vpn_scan = make_ctk_button(
+                tb_inner, _("🔍 Quét dải IP"), None, app=self,
+                gradient_stops=("#4C06A8", "#7E12EB", "#C837FF"), text_color="#FFFFFF", height=32, font_size=12
             )
         elif _is_mocha:
             btn_vpn_scan = make_ctk_button(
@@ -939,11 +945,11 @@ class NetworkMixin:
         progress_label.pack(pady=(0, 4))
 
         # Scrollable list frame bo góc
-        _lan_list_bd = "#00EEFF" if _is_neon else ("#4F8BFF" if _is_space else ("#45475A" if _is_mocha else self.divider_color))
-        _lan_focus_bd = "#FF3D94" if _is_neon else ("#B845FF" if _is_space else ("#89DCEB" if _is_mocha else self.btn_color))
+        _lan_list_bd = "#00EEFF" if _is_neon else ("#4F8BFF" if _is_space else ("#A5B4FC" if _is_cyber else ("#45475A" if _is_mocha else self.divider_color)))
+        _lan_focus_bd = "#FF3D94" if _is_neon else ("#B845FF" if _is_space else ("#9FEF00" if _is_cyber else ("#89DCEB" if _is_mocha else self.btn_color)))
         list_outer = make_ctk_card(
             dialog, app=self, fg_color=self.entry_bg, corner_radius=14,
-            border_width=2 if (_is_neon or _is_space) else 1, border_color=_lan_list_bd
+            border_width=2 if (_is_neon or _is_space or _is_cyber) else 1, border_color=_lan_list_bd
         )
         list_outer.pack(side=tk.TOP, fill=tk.BOTH, expand=True, padx=18, pady=(0, 8))
 
@@ -1835,12 +1841,12 @@ class NetworkMixin:
             _update_filter_btn_ui()
             refresh_list()
 
-        _tgl_on_bg = "#0A4F48" if _is_neon else ("#2E1A6E" if _is_space else ("#A6E3A1" if _is_mocha else "#27AE60"))
-        _tgl_on_hover = "#0F6E65" if _is_neon else ("#3F2594" if _is_space else ("#8BD885" if _is_mocha else "#2ECC71"))
-        _tgl_on_fg = "#39FF6A" if _is_neon else ("#67E8F9" if _is_space else ("#11111B" if _is_mocha else "#FFFFFF"))
-        _tgl_off_bg = "#28184A" if _is_neon else ("#181136" if _is_space else ("#3B3D52" if _is_mocha else "#5D6D7E"))
-        _tgl_off_hover = "#3D2470" if _is_neon else ("#261B54" if _is_space else ("#4E516B" if _is_mocha else "#7F8C8D"))
-        _tgl_off_fg = "#A9A2C6" if _is_neon else ("#A5A1CA" if _is_space else ("#CDD6F4" if _is_mocha else "#FFFFFF"))
+        _tgl_on_bg = "#0A4F48" if _is_neon else ("#2E1A6E" if _is_space else ("#3B078A" if _is_cyber else ("#A6E3A1" if _is_mocha else "#27AE60")))
+        _tgl_on_hover = "#0F6E65" if _is_neon else ("#3F2594" if _is_space else ("#580EC9" if _is_cyber else ("#8BD885" if _is_mocha else "#2ECC71")))
+        _tgl_on_fg = "#39FF6A" if _is_neon else ("#67E8F9" if _is_space else ("#9FEF00" if _is_cyber else ("#11111B" if _is_mocha else "#FFFFFF")))
+        _tgl_off_bg = "#28184A" if _is_neon else ("#181136" if _is_space else ("#1B0945" if _is_cyber else ("#3B3D52" if _is_mocha else "#5D6D7E")))
+        _tgl_off_hover = "#3D2470" if _is_neon else ("#261B54" if _is_space else ("#2A0F6B" if _is_cyber else ("#4E516B" if _is_mocha else "#7F8C8D")))
+        _tgl_off_fg = "#A9A2C6" if _is_neon else ("#A5A1CA" if _is_space else ("#C4B5FD" if _is_cyber else ("#CDD6F4" if _is_mocha else "#FFFFFF")))
 
         def _update_filter_btn_ui():
             try:
@@ -3126,9 +3132,9 @@ class NetworkMixin:
 
         btn_refresh = make_ctk_button(
             btn_frame, _("🔄 Làm mới"), do_scan_once, app=self,
-            fg="#00D4FF" if _is_neon else ("#3B82F6" if _is_space else ("#89DCEB" if _is_mocha else "#007ACC")),
-            hover="#42E8FF" if _is_neon else ("#60A5FA" if _is_space else ("#68C5DA" if _is_mocha else "#005A9E")),
-            text_color="#051B1E" if (_is_neon or _is_mocha) else "#FFFFFF",
+            fg="#00D4FF" if _is_neon else ("#3B82F6" if _is_space else ("#8CE60A" if _is_cyber else ("#89DCEB" if _is_mocha else "#007ACC"))),
+            hover="#42E8FF" if _is_neon else ("#60A5FA" if _is_space else ("#A8F52C" if _is_cyber else ("#68C5DA" if _is_mocha else "#005A9E"))),
+            text_color="#051B1E" if (_is_neon or _is_cyber or _is_mocha) else "#FFFFFF",
             height=34, font_size=12
         )
         btn_refresh.pack(side=tk.LEFT)

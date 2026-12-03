@@ -813,9 +813,9 @@ class ClassicCopyDialog(tk.Toplevel):
         _tname, _pal, _owner = resolve_theme_owner_palette(parent)
         _surf_bg = _pal["card_color"]
         _bottom_bg = _pal["entry_bg"]
-        _border_col = "#00EEFF" if _tname == "neon" else ("#8B5CF6" if _tname == "space" else ("#45475A" if _tname == "mocha" else _pal["divider_color"]))
-        _accent_col = "#00F0FF" if _tname == "neon" else ("#C084FC" if _tname == "space" else ("#89DCEB" if _tname == "mocha" else _pal["btn_color"]))
-        _hover_bg = "#1B254B" if _tname == "neon" else ("#231854" if _tname == "space" else ("#313244" if _tname == "mocha" else _pal["group_open_bg"]))
+        _border_col = "#00EEFF" if _tname == "neon" else ("#8B5CF6" if _tname == "space" else ("#E291FA" if _tname == "cyber" else ("#45475A" if _tname == "mocha" else _pal["divider_color"])))
+        _accent_col = "#00F0FF" if _tname == "neon" else ("#C084FC" if _tname == "space" else ("#9FEF00" if _tname == "cyber" else ("#89DCEB" if _tname == "mocha" else _pal["btn_color"])))
+        _hover_bg = "#1B254B" if _tname == "neon" else ("#231854" if _tname == "space" else ("#320D7A" if _tname == "cyber" else ("#313244" if _tname == "mocha" else _pal["group_open_bg"])))
         _txt_main = _pal["text_white"]
         _txt_sub = _pal["text_gray"]
         self.configure(bg=_surf_bg)

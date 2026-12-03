@@ -43,6 +43,7 @@ SUPPORTED_THEMES = (
     "red",
     "neon",
     "space",
+    "cyber",
     "mocha",
     "custom",
 )
@@ -178,6 +179,8 @@ def apply_window_titlebar_theme(win, theme_name=None):
             cap_hex, txt_hex = "#141028", "#00F0FF"
         elif tname == "space":
             cap_hex, txt_hex = "#0B0920", "#D8B4FE"
+        elif tname == "cyber":
+            cap_hex, txt_hex = "#170647", "#FFFFFF"
         elif tname == "mocha":
             cap_hex, txt_hex = "#181825", "#CDD6F4"
         else:
@@ -208,10 +211,10 @@ def apply_ttk_theme_styles(master=None, theme_name=None):
         thumb_active = pal["btn_color"]
         card = pal["card_color"]
         txt = pal["text_white"]
-        sel_bg = "#7B2CBF" if tname == "neon" else ("#4F46E5" if tname == "space" else ("#45475A" if tname == "mocha" else pal["btn_color"]))
-        sel_fg = "#FFFFFF" if tname in ("neon", "space", "mocha", "dark", "gray") else ("#11111B" if _parse_hex_rgb(sel_bg)[1] > 170 else "#FFFFFF")
-        hdr_bg = "#1A1638" if tname == "neon" else ("#140F35" if tname == "space" else ("#313244" if tname == "mocha" else pal["card_color"]))
-        hdr_fg = "#00F0FF" if tname == "neon" else ("#D8B4FE" if tname == "space" else ("#CBA6F7" if tname == "mocha" else txt))
+        sel_bg = "#7B2CBF" if tname == "neon" else ("#4F46E5" if tname == "space" else ("#6D11D9" if tname == "cyber" else ("#45475A" if tname == "mocha" else pal["btn_color"])))
+        sel_fg = "#FFFFFF" if tname in ("neon", "space", "cyber", "mocha", "dark", "gray") else ("#11111B" if _parse_hex_rgb(sel_bg)[1] > 170 else "#FFFFFF")
+        hdr_bg = "#1A1638" if tname == "neon" else ("#140F35" if tname == "space" else ("#1E0852" if tname == "cyber" else ("#313244" if tname == "mocha" else pal["card_color"])))
+        hdr_fg = "#00F0FF" if tname == "neon" else ("#D8B4FE" if tname == "space" else ("#E291FA" if tname == "cyber" else ("#CBA6F7" if tname == "mocha" else txt)))
 
         style.configure(
             "Vertical.TScrollbar",
@@ -255,7 +258,7 @@ def apply_ttk_theme_styles(master=None, theme_name=None):
             "ERD.Treeview.Heading",
             background=[("active", pal["divider_color"])],
         )
-        bar_col = "#00F0FF" if tname == "neon" else ("#8B5CF6" if tname == "space" else ("#A6E3A1" if tname == "mocha" else pal["btn_color"]))
+        bar_col = "#00F0FF" if tname == "neon" else ("#8B5CF6" if tname == "space" else ("#9FEF00" if tname == "cyber" else ("#A6E3A1" if tname == "mocha" else pal["btn_color"])))
         style.configure(
             "ERD.Horizontal.TProgressbar",
             troughcolor=trough,
@@ -398,6 +401,23 @@ def get_theme_palette(theme_name):
             "group_open_bg": "#231854",
             "group_open_fg": "#D8B4FE",
             "status_ok_fg": "#67E8F9",
+        }
+    elif theme_name == "cyber":
+        return {
+            "bg_color": "#120538",
+            "card_color": "#050B2E",
+            "text_white": "#FFFFFF",
+            "text_gray": "#C4B5FD",
+            "btn_color": "#7E12EB",
+            "btn_hover": "#9333EA",
+            "entry_bg": "#03071F",
+            "entry_fg": "#FFFFFF",
+            "divider_color": "#5B21B6",
+            "btn_cancel_bg": "#220C57",
+            "btn_cancel_fg": "#F3E8FF",
+            "group_open_bg": "#320D7A",
+            "group_open_fg": "#9FEF00",
+            "status_ok_fg": "#9FEF00",
         }
     elif theme_name == "mocha":
         return {

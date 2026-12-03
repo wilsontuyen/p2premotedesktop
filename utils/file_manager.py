@@ -43,10 +43,10 @@ def inline_ask_string(parent, title, prompt, initialvalue=""):
     _ent_fg = _pal["entry_fg"]
     _txt = _pal["text_white"]
     _sub = _pal["text_gray"]
-    _bd_col = "#00EEFF" if _tname == "neon" else ("#8B5CF6" if _tname == "space" else ("#45475A" if _tname == "mocha" else _pal["btn_color"]))
-    _hdr_col = "#00F0FF" if _tname == "neon" else ("#D8B4FE" if _tname == "space" else ("#FAB387" if _tname == "mocha" else _pal["btn_color"]))
-    _ok_bg = "#00E5FF" if _tname == "neon" else ("#6366F1" if _tname == "space" else ("#A6E3A1" if _tname == "mocha" else _pal["btn_color"]))
-    _ok_fg = "#061826" if _tname == "neon" else ("#11111B" if _tname == "mocha" else "#FFFFFF")
+    _bd_col = "#00EEFF" if _tname == "neon" else ("#8B5CF6" if _tname == "space" else ("#E291FA" if _tname == "cyber" else ("#45475A" if _tname == "mocha" else _pal["btn_color"])))
+    _hdr_col = "#00F0FF" if _tname == "neon" else ("#D8B4FE" if _tname == "space" else ("#9FEF00" if _tname == "cyber" else ("#FAB387" if _tname == "mocha" else _pal["btn_color"])))
+    _ok_bg = "#00E5FF" if _tname == "neon" else ("#6366F1" if _tname == "space" else ("#8CE60A" if _tname == "cyber" else ("#A6E3A1" if _tname == "mocha" else _pal["btn_color"])))
+    _ok_fg = "#061826" if _tname == "neon" else ("#071A00" if _tname == "cyber" else ("#11111B" if _tname == "mocha" else "#FFFFFF"))
     var = tk.StringVar(parent, value="")
     result = [None]
     dlg = tk.Frame(parent, bg=_card_bg, highlightbackground=_bd_col, highlightthickness=2)
@@ -126,9 +126,9 @@ def inline_messagebox(parent, title, message, m_type="info"):
     _tname, _pal, _owner = resolve_theme_owner_palette(parent)
     _card_bg = _pal["card_color"]
     _txt = _pal["text_white"]
-    _bd_col = "#00EEFF" if _tname == "neon" else ("#8B5CF6" if _tname == "space" else ("#45475A" if _tname == "mocha" else _pal["btn_color"]))
-    _ok_bg = "#00E5FF" if _tname == "neon" else ("#6366F1" if _tname == "space" else ("#A6E3A1" if _tname == "mocha" else _pal["btn_color"]))
-    _ok_fg = "#061826" if _tname == "neon" else ("#11111B" if _tname == "mocha" else "#FFFFFF")
+    _bd_col = "#00EEFF" if _tname == "neon" else ("#8B5CF6" if _tname == "space" else ("#E291FA" if _tname == "cyber" else ("#45475A" if _tname == "mocha" else _pal["btn_color"])))
+    _ok_bg = "#00E5FF" if _tname == "neon" else ("#6366F1" if _tname == "space" else ("#8CE60A" if _tname == "cyber" else ("#A6E3A1" if _tname == "mocha" else _pal["btn_color"])))
+    _ok_fg = "#061826" if _tname == "neon" else ("#071A00" if _tname == "cyber" else ("#11111B" if _tname == "mocha" else "#FFFFFF"))
     var = tk.StringVar(parent, value="")
     result = [False]
     
@@ -426,14 +426,14 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
         _fm_txt = _fm_pal["text_white"]
         _fm_sub = _fm_pal["text_gray"]
         _fm_div = _fm_pal["divider_color"]
-        _fm_hdr_l = "#FF4D99" if _fm_theme == "neon" else ("#C084FC" if _fm_theme == "space" else ("#FAB387" if _fm_theme == "mocha" else _fm_txt))
-        _fm_hdr_r = "#00F0FF" if _fm_theme == "neon" else ("#60A5FA" if _fm_theme == "space" else ("#89DCEB" if _fm_theme == "mocha" else _fm_txt))
-        _fm_nav_btn_bg = "#241C42" if _fm_theme == "neon" else ("#1B143B" if _fm_theme == "space" else ("#3B3D52" if _fm_theme == "mocha" else _fm_card))
+        _fm_hdr_l = "#FF4D99" if _fm_theme == "neon" else ("#C084FC" if _fm_theme == "space" else ("#E291FA" if _fm_theme == "cyber" else ("#FAB387" if _fm_theme == "mocha" else _fm_txt)))
+        _fm_hdr_r = "#00F0FF" if _fm_theme == "neon" else ("#60A5FA" if _fm_theme == "space" else ("#9FEF00" if _fm_theme == "cyber" else ("#89DCEB" if _fm_theme == "mocha" else _fm_txt)))
+        _fm_nav_btn_bg = "#241C42" if _fm_theme == "neon" else ("#1B143B" if _fm_theme == "space" else ("#290B65" if _fm_theme == "cyber" else ("#3B3D52" if _fm_theme == "mocha" else _fm_card)))
         _fm_nav_btn_fg = _fm_txt
-        _fm_up_bg = "#00D4FF" if _fm_theme == "neon" else ("#4F46E5" if _fm_theme == "space" else ("#89DCEB" if _fm_theme == "mocha" else "#2196F3"))
+        _fm_up_bg = "#00D4FF" if _fm_theme == "neon" else ("#4F46E5" if _fm_theme == "space" else ("#7E12EB" if _fm_theme == "cyber" else ("#89DCEB" if _fm_theme == "mocha" else "#2196F3")))
         _fm_up_fg = "#051B1E" if _fm_theme in ("neon", "mocha") else "#FFFFFF"
-        _fm_dl_bg = "#12FE78" if _fm_theme == "neon" else ("#9333EA" if _fm_theme == "space" else ("#A6E3A1" if _fm_theme == "mocha" else "#4CAF50"))
-        _fm_dl_fg = "#051B1E" if _fm_theme in ("neon", "mocha") else "#FFFFFF"
+        _fm_dl_bg = "#12FE78" if _fm_theme == "neon" else ("#9333EA" if _fm_theme == "space" else ("#8CE60A" if _fm_theme == "cyber" else ("#A6E3A1" if _fm_theme == "mocha" else "#4CAF50")))
+        _fm_dl_fg = "#051B1E" if _fm_theme in ("neon", "cyber", "mocha") else "#FFFFFF"
 
         host_title = f" - {computer_name}" if computer_name else ""
         top.title(_("P2P Remote Desktop - Trình Quản Lý Tệp (File Manager){host_title}").format(host_title=host_title))
@@ -441,7 +441,7 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
         top.configure(bg=_fm_bg)
 
         left_frame = tk.Frame(top, bg=_fm_card, highlightthickness=1,
-                              highlightbackground="#FF3D94" if _fm_theme == "neon" else ("#B845FF" if _fm_theme == "space" else _fm_div))
+                              highlightbackground="#FF3D94" if _fm_theme == "neon" else ("#B845FF" if _fm_theme == "space" else ("#E291FA" if _fm_theme == "cyber" else _fm_div)))
         left_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=6, pady=6)
 
         mid_frame = tk.Frame(top, width=60, bg=_fm_bg)
@@ -455,7 +455,7 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
         btn_download.pack(pady=10)
 
         right_frame = tk.Frame(top, bg=_fm_card, highlightthickness=1,
-                               highlightbackground="#00EEFF" if _fm_theme == "neon" else ("#4F8BFF" if _fm_theme == "space" else _fm_div))
+                               highlightbackground="#00EEFF" if _fm_theme == "neon" else ("#4F8BFF" if _fm_theme == "space" else ("#A5B4FC" if _fm_theme == "cyber" else _fm_div)))
         right_frame.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True, padx=6, pady=6)
 
         # --- Left Pane (Local) ---
@@ -519,9 +519,9 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
         def show_properties_dialog(name, item_type, location, size_bytes, file_count=None, folder_count=None, modified_time=None):
             """Show a properties dialog for a file or folder."""
             w, h = 400, 380
-            _p_bd = "#00EEFF" if _fm_theme == "neon" else ("#8B5CF6" if _fm_theme == "space" else ("#45475A" if _fm_theme == "mocha" else _fm_pal["btn_color"]))
-            _p_hdr_bg = "#141028" if _fm_theme == "neon" else ("#1B0F3B" if _fm_theme == "space" else ("#FAB387" if _fm_theme == "mocha" else _fm_pal["btn_color"]))
-            _p_hdr_fg = "#00F0FF" if _fm_theme == "neon" else ("#D8B4FE" if _fm_theme == "space" else ("#11111B" if _fm_theme == "mocha" else "#FFFFFF"))
+            _p_bd = "#00EEFF" if _fm_theme == "neon" else ("#8B5CF6" if _fm_theme == "space" else ("#E291FA" if _fm_theme == "cyber" else ("#45475A" if _fm_theme == "mocha" else _fm_pal["btn_color"])))
+            _p_hdr_bg = "#141028" if _fm_theme == "neon" else ("#1B0F3B" if _fm_theme == "space" else ("#290B65" if _fm_theme == "cyber" else ("#FAB387" if _fm_theme == "mocha" else _fm_pal["btn_color"])))
+            _p_hdr_fg = "#00F0FF" if _fm_theme == "neon" else ("#D8B4FE" if _fm_theme == "space" else ("#9FEF00" if _fm_theme == "cyber" else ("#11111B" if _fm_theme == "mocha" else "#FFFFFF")))
             dlg = tk.Frame(top, bg=_fm_card, highlightbackground=_p_bd, highlightthickness=2)
             dlg.place(relx=0.5, rely=0.5, anchor=tk.CENTER, width=w, height=h)
             dlg.lift()
