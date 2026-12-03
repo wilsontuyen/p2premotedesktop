@@ -495,7 +495,11 @@ class SavedListMixin:
             self._wake_saved_status_workers()
             return
             
-        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, make_ctk_entry, center_toplevel_96dpi
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, make_ctk_entry, make_ctk_dialog_header, center_toplevel_96dpi
+        from gui.themes import apply_ttk_theme_styles
+        _cur_theme = getattr(self, "_last_applied_theme", "")
+        _is_neon = (_cur_theme == "neon")
+        _is_mocha = (_cur_theme == "mocha")
         dialog = tk.Toplevel(self)
         dialog.withdraw()  # Ẩn ngay khi khởi tạo để tránh bị nháy ở góc trên bên trái màn hình
         self.saved_computers_dialog = dialog
@@ -503,6 +507,7 @@ class SavedListMixin:
         dialog.resizable(True, True)
         dialog.configure(bg=self.bg_color)
         dialog.transient(self)
+        apply_ttk_theme_styles(dialog, _cur_theme)
 
         # Center dialog
         dialog.update_idletasks()
@@ -514,7 +519,8 @@ class SavedListMixin:
         dialog.minsize(440, 380)
 
         # Top title
-        lbl_title = make_ctk_label(dialog, text=_("DANH SÁCH MÁY TÍNH ĐÃ LƯU"), app=self, fg=self.btn_color,
+        _saved_title_col = "#00F0FF" if _is_neon else ("#CBA6F7" if _is_mocha else self.btn_color)
+        lbl_title = make_ctk_label(dialog, text=_("DANH SÁCH MÁY TÍNH ĐÃ LƯU"), app=self, fg=_saved_title_col,
                                    bg_fallback=self.bg_color, font_size=17, bold=True)
         lbl_title.pack(pady=(14, 8))
 
@@ -522,19 +528,22 @@ class SavedListMixin:
         search_frame = make_ctk_card(dialog, app=self, fg_color="transparent", corner_radius=0)
         search_frame.pack(fill=tk.X, padx=18, pady=(0, 8))
 
-        search_inner = make_ctk_card(search_frame, app=self, fg_color=self.entry_bg, corner_radius=12,
-                                     border_width=2, border_color=self.divider_color, height=38)
+        _search_bg = "#080B1A" if _is_neon else ("#2A293B" if _is_mocha else self.entry_bg)
+        _search_bd = "#7B2CBF" if _is_neon else ("#45475A" if _is_mocha else self.divider_color)
+        _search_focus = "#00F0FF" if _is_neon else ("#89DCEB" if _is_mocha else self.btn_color)
+        search_inner = make_ctk_card(search_frame, app=self, fg_color=_search_bg, corner_radius=12,
+                                     border_width=2, border_color=_search_bd, height=38)
         search_inner.pack(fill=tk.X)
         search_inner.pack_propagate(False)
 
         lbl_search_icon = make_ctk_label(search_inner, text=E("🔍"), app=self, fg=self.text_gray,
-                                         bg_fallback=self.entry_bg, font_size=14)
+                                         bg_fallback=_search_bg, font_size=14)
         lbl_search_icon.pack(side=tk.LEFT, padx=(12, 6))
 
         search_var = tk.StringVar()
         entry_search = tk.Entry(
             search_inner, textvariable=search_var, font=(APP_FONT_NAME, 10),
-            fg=self.entry_fg, bg=self.entry_bg, bd=0, highlightthickness=0, insertbackground=self.entry_fg
+            fg=self.entry_fg, bg=_search_bg, bd=0, highlightthickness=0, insertbackground=self.entry_fg
         )
         entry_search.pack(side=tk.LEFT, fill=tk.X, expand=True, pady=6, padx=(0, 12))
 
@@ -543,13 +552,13 @@ class SavedListMixin:
         entry_search.configure(fg=self.text_gray)
 
         def on_focus_in(event):
-            search_inner.configure(highlightbackground=self.btn_color)
+            search_inner.configure(highlightbackground=_search_focus)
             if entry_search.get() == _("Tìm kiếm theo tên hoặc ID..."):
                 entry_search.delete(0, tk.END)
                 entry_search.configure(fg=self.entry_fg)
 
         def on_focus_out(event):
-            search_inner.configure(highlightbackground=self.divider_color)
+            search_inner.configure(highlightbackground=_search_bd)
             if entry_search.get() == "":
                 entry_search.insert(0, _("Tìm kiếm theo tên hoặc ID..."))
                 entry_search.configure(fg=self.text_gray)
@@ -578,9 +587,10 @@ class SavedListMixin:
             self.save_saved_computers(lst)
 
         # Container bo góc cho danh sách (pack ở cuối sau bottom_frame để không bị đè)
+        _list_bd = "#FF3D94" if _is_neon else ("#45475A" if _is_mocha else self.divider_color)
         list_container = make_ctk_card(
             dialog, app=self, fg_color=self.card_color, corner_radius=14,
-            border_width=2, border_color=self.divider_color
+            border_width=2 if _is_neon else 1, border_color=_list_bd
         )
 
         # Canvas & Scrollbar for scrollable area
@@ -590,8 +600,8 @@ class SavedListMixin:
         dialog._kb_selected = None
         dialog._default_kb_focus = canvas
 
-        canvas.bind("<FocusIn>", lambda e: list_container.config(highlightbackground=self.btn_color) if e.widget is canvas else None)
-        canvas.bind("<FocusOut>", lambda e: list_container.config(highlightbackground=self.divider_color) if e.widget is canvas else None)
+        canvas.bind("<FocusIn>", lambda e: list_container.config(highlightbackground=_search_focus) if e.widget is canvas else None)
+        canvas.bind("<FocusOut>", lambda e: list_container.config(highlightbackground=_list_bd) if e.widget is canvas else None)
 
         scrollable_frame.bind(
             "<Configure>",
@@ -897,9 +907,10 @@ class SavedListMixin:
             card_rn = make_ctk_card(rn_win, app=self, corner_radius=14)
             card_rn.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
+            make_ctk_dialog_header(card_rn, _("ĐỔI TÊN NHÓM"), app=self, variant="mauve", font_size=14, pady=(12, 4))
             display_group = old_group_name if old_group_name else _("Chưa phân nhóm")
             make_ctk_label(card_rn, text=_("Nhập tên mới cho nhóm:") + f"\n({display_group})",
-                           app=self, fg=self.text_white, font_size=13, justify=tk.CENTER).pack(pady=(14, 8), padx=16)
+                           app=self, fg=self.text_gray, font_size=12, justify=tk.CENTER).pack(pady=(2, 8), padx=16)
 
             entry_var = tk.StringVar(value=old_group_name)
             entry_box, entry = make_ctk_entry(card_rn, app=self, textvariable=entry_var, height=36, font_size=13)
@@ -1401,6 +1412,10 @@ class SavedListMixin:
         def open_add_dialog():
             self.open_add_computer_dialog_with_vals("", "", parent_win=dialog, on_save=refresh_list)
 
+        _ref_bg = "#00D4FF" if _is_neon else ("#A6E3A1" if _is_mocha else "#2ECC71")
+        _ref_hover = "#42E8FF" if _is_neon else ("#8BD885" if _is_mocha else "#27AE60")
+        _ref_fg = "#061826" if _is_neon else ("#11111B" if _is_mocha else "#FFFFFF")
+
         def start_refresh_cooldown():
             seconds_left = 30
             
@@ -1415,20 +1430,31 @@ class SavedListMixin:
                     if dialog.winfo_exists():
                         btn_refresh.config(
                             state="normal", text=E(_("🔄 Làm mới")),
-                            fg="#FFFFFF", bg="#2ECC71",
+                            fg=_ref_fg, bg=_ref_bg,
                             cursor="hand2"
                         )
                         
-            btn_refresh.config(state="disabled", text=E(_("🔄 Làm mới (30s)")), bg="#2A2A35", fg="#8A8A9A", cursor="arrow")
+            btn_refresh.config(state="disabled", text=E(_("🔄 Làm mới (30s)")), bg=self.btn_cancel_bg, fg=self.text_gray, cursor="arrow")
             update_timer()
 
-        btn_add = make_ctk_button(bottom_frame, _("+ Thêm Mới"), open_add_dialog, app=self, height=36)
+        if _is_neon:
+            btn_add = make_ctk_button(
+                bottom_frame, _("+ Thêm Mới"), open_add_dialog, app=self, height=36,
+                gradient_stops=("#0FE8FF", "#8E5AE8", "#F218E5"), text_color="#FFFFFF",
+            )
+        elif _is_mocha:
+            btn_add = make_ctk_button(
+                bottom_frame, _("+ Thêm Mới"), open_add_dialog, app=self,
+                fg="#B4BEFE", hover="#9BA8FC", text_color="#11111B", height=36,
+            )
+        else:
+            btn_add = make_ctk_button(bottom_frame, _("+ Thêm Mới"), open_add_dialog, app=self, height=36)
         btn_add.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 4))
 
         btn_refresh = make_ctk_button(
             bottom_frame, E(_("🔄 Làm mới")),
             lambda: [refresh_list(force=True), start_refresh_cooldown()],
-            app=self, fg="#2ECC71", hover="#27AE60", text_color="#FFFFFF", height=36
+            app=self, fg=_ref_bg, hover=_ref_hover, text_color=_ref_fg, height=36
         )
         btn_refresh.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=4)
 
@@ -1652,7 +1678,7 @@ class SavedListMixin:
 
 
     def open_add_computer_dialog_with_vals(self, initial_id="", initial_pass="", parent_win=None, on_save=None):
-        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_entry, make_ctk_button, center_toplevel_96dpi
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_entry, make_ctk_button, make_ctk_dialog_header, center_toplevel_96dpi
         parent = parent_win if parent_win else self
 
         add_win = tk.Toplevel(parent)
@@ -1666,8 +1692,7 @@ class SavedListMixin:
         card = make_ctk_card(add_win, app=self, corner_radius=14)
         card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
-        make_ctk_label(card, text=_("THÊM MÁY TÍNH MỚI"), app=self, fg=self.btn_color,
-                       font_size=15, bold=True).pack(pady=(12, 8))
+        make_ctk_dialog_header(card, _("THÊM MÁY TÍNH MỚI"), app=self, variant="sky", font_size=15, pady=(12, 8))
 
         def _field(label_txt, init_val=""):
             make_ctk_label(card, text=label_txt, app=self, fg=self.text_gray, font_size=12,
@@ -1803,7 +1828,7 @@ class SavedListMixin:
 
 
     def open_edit_computer_dialog(self, item, parent_win, on_save):
-        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_entry, make_ctk_button, center_toplevel_96dpi
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_entry, make_ctk_button, make_ctk_dialog_header, center_toplevel_96dpi
         parent = parent_win
 
         edit_win = tk.Toplevel(parent)
@@ -1817,8 +1842,7 @@ class SavedListMixin:
         card = make_ctk_card(edit_win, app=self, corner_radius=14)
         card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
-        make_ctk_label(card, text=_("CẬP NHẬT THÔNG TIN"), app=self, fg=self.btn_color,
-                       font_size=15, bold=True).pack(pady=(12, 8))
+        make_ctk_dialog_header(card, _("CẬP NHẬT THÔNG TIN"), app=self, variant="peach", font_size=15, pady=(12, 8))
 
         def _efield(label_txt, init_val=""):
             make_ctk_label(card, text=label_txt, app=self, fg=self.text_gray, font_size=12,

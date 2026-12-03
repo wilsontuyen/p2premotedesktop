@@ -771,11 +771,45 @@ def ctk_font(size=13, weight="normal", slant="roman", family=None):
     return (fam, max(8, int(size * 0.75)), *style) if style else (fam, max(8, int(size * 0.75)))
 
 
+def _resolve_ctk_theme(app, widget=None):
+    from gui.themes import resolve_theme_owner_palette
+    return resolve_theme_owner_palette(app if app is not None else widget)
+
+
+def _resolve_solid_parent_bg(widget, fallback="#131129"):
+    cur = widget
+    visited = 0
+    while cur is not None and visited < 10:
+        visited += 1
+        for attr in ("fg_color", "bg", "background"):
+            try:
+                val = cur.cget(attr)
+                if isinstance(val, (tuple, list)) and val:
+                    val = val[-1]
+                if isinstance(val, str) and val.startswith("#") and len(val) == 7:
+                    return val
+            except Exception:
+                pass
+        cur = getattr(cur, "master", None)
+    return fallback
+
+
 def make_ctk_card(parent, app=None, fg_color=None, corner_radius=14, border_width=0, border_color=None, **kw):
     """Tạo khung card bo góc CustomTkinter (tự động rơi về tk.Frame nếu thiếu CTk)."""
-    col = fg_color if fg_color is not None else getattr(app, "card_color", getattr(app, "bg_color", "#2A2A35"))
+    tname, _pal, owner = _resolve_ctk_theme(app, parent)
+    is_auto_card = (fg_color is None)
+    col = fg_color if fg_color is not None else getattr(owner, "card_color", getattr(owner, "bg_color", "#2A2A35"))
+    if is_auto_card and col != "transparent" and border_width == 0 and border_color is None:
+        if tname == "neon":
+            col = "#131129"
+            border_width = 2
+            border_color = "#00EEFF"
+        elif tname == "mocha":
+            col = "#181825"
+            border_width = 1
+            border_color = "#45475A"
     if not CTK_AVAILABLE:
-        tk_bg = getattr(app, "bg_color", "#1E1E24") if col == "transparent" else col
+        tk_bg = getattr(owner, "bg_color", "#1E1E24") if col == "transparent" else col
         tk_kw = {"bg": tk_bg, "bd": 0, "relief": tk.FLAT}
         if border_width and border_color:
             tk_kw["highlightthickness"] = border_width
@@ -797,10 +831,11 @@ def make_ctk_card(parent, app=None, fg_color=None, corner_radius=14, border_widt
 def make_ctk_label(parent, text="", app=None, fg=None, bg_fallback=None, font_size=13,
                    bold=False, italic=False, **kw):
     """Tạo nhãn chữ sắc nét CustomTkinter (tự động rơi về tk.Label nếu thiếu CTk)."""
-    col = fg if fg is not None else getattr(app, "text_white", "#FFFFFF")
+    _tname, _pal, owner = _resolve_ctk_theme(app, parent)
+    col = fg if fg is not None else getattr(owner, "text_white", "#FFFFFF")
     fnt = ctk_font(font_size, "bold" if bold else "normal", "italic" if italic else "roman")
     if not CTK_AVAILABLE:
-        bg_c = bg_fallback or getattr(app, "card_color", getattr(app, "bg_color", "#1E1E24"))
+        bg_c = bg_fallback or getattr(owner, "card_color", getattr(owner, "bg_color", "#1E1E24"))
         tk_kw = {"text": text, "font": fnt, "fg": col, "bg": bg_c}
         for k in ("wraplength", "justify", "anchor", "textvariable", "cursor"):
             if k in kw:
@@ -831,40 +866,89 @@ def center_toplevel_96dpi(dialog, parent, base_w, min_base_h):
 
 
 def make_ctk_button(parent, text, command=None, app=None, fg=None, hover=None, text_color=None,
-                    width=0, height=34, corner_radius=10, font_size=13, bold=True, **kw):
-    """Tạo nút bo tròn CustomTkinter (hoặc tk.Button phẳng nếu không có CTk)."""
-    accent = fg or getattr(app, "btn_color", "#00ADB5")
-    accent_h = hover or getattr(app, "btn_hover", "#008B90")
-    card_col = getattr(app, "card_color", getattr(app, "bg_color", "#1E1E24"))
+                    width=0, height=34, corner_radius=10, font_size=13, bold=True, gradient_stops=None, **kw):
+    """Tạo nút bo tròn CustomTkinter (hỗ trợ tự động chuyển sắc Neon & pastel Mocha cho mọi dialog)."""
+    tname, _pal, owner = _resolve_ctk_theme(app, parent)
+    card_col = getattr(owner, "card_color", getattr(owner, "bg_color", "#1E1E24"))
+    canc_bg_ref = getattr(owner, "btn_cancel_bg", "#3A3A4A")
+    focus_border = "#0F172A" if _is_light(card_col) else "#FFFFFF"
+    fnt = ctk_font(font_size, "bold" if bold else "normal")
+
+    if CTK_AVAILABLE and (gradient_stops is not None or (tname == "neon" and (fg is None or fg == getattr(owner, "btn_color", None)))):
+        stops = gradient_stops or ("#12FE78", "#09F9BD", "#00F2FE")
+        t_col = text_color or ("#051B1E" if stops[0] in ("#12FE78", "#0CFE74") else "#FFFFFF")
+        p_bg = _resolve_solid_parent_bg(parent, "#131129")
+        return GradientPillButton(
+            parent, text=text, command=command, stops=stops, text_color=t_col,
+            parent_bg=p_bg, width=width, height=height, corner_radius=corner_radius,
+            font=fnt, focus_border=focus_border,
+        )
+
+    if tname == "neon":
+        if fg == canc_bg_ref:
+            fg = "#28184A"
+            hover = "#3D2470"
+            text_color = "#FFFFFF"
+            kw.setdefault("border_width", 1)
+            kw.setdefault("border_color", "#9D4EDD")
+        elif fg in ("#E05252", "#D9534F"):
+            fg = "#59123B"
+            hover = "#7A1851"
+            text_color = "#FFFFFF"
+            kw.setdefault("border_width", 1)
+            kw.setdefault("border_color", "#FF3D94")
+    elif tname == "mocha":
+        if fg is None or fg == getattr(owner, "btn_color", None):
+            fg = "#A6E3A1"
+            hover = "#8BD885"
+            text_color = "#11111B"
+        elif fg == canc_bg_ref:
+            fg = "#3B3D52"
+            hover = "#4E516B"
+            text_color = "#CDD6F4"
+            kw.setdefault("border_width", 1)
+            kw.setdefault("border_color", "#585B70")
+        elif fg in ("#E05252", "#D9534F"):
+            fg = "#F38BA8"
+            hover = "#EB6F92"
+            text_color = "#11111B"
+
+    accent = fg or getattr(owner, "btn_color", "#00ADB5")
+    accent_h = hover or (getattr(owner, "btn_hover", "#008B90") if fg is None else accent)
     if text_color is None:
-        if fg is not None and fg != getattr(app, "btn_color", None):
-            text_color = "#FFFFFF" if not _is_light(fg) else "#0F172A"
-        else:
-            text_color = "#FFFFFF" if not _is_light(accent) else "#0F172A"
+        text_color = "#FFFFFF" if not _is_light(accent) else "#11111B"
     if not CTK_AVAILABLE:
         return tk.Button(
             parent, text=text, command=command,
-            font=ctk_font(font_size, "bold" if bold else "normal"),
+            font=fnt,
             fg=text_color, bg=accent, activebackground=accent_h, activeforeground=text_color,
             relief=tk.FLAT, bd=0, padx=12, pady=5, cursor="hand2",
         )
     sync_ctk_appearance(card_col)
-    focus_border = "#0F172A" if _is_light(card_col) else "#FFFFFF"
     return KbButton(
         parent, text=text, command=command, width=width, height=height,
         corner_radius=corner_radius, fg_color=accent, hover_color=accent_h,
-        text_color=text_color, font=ctk_font(font_size, "bold" if bold else "normal"),
-        focus_border=focus_border, **kw,
+        text_color=text_color, font=fnt, focus_border=focus_border, **kw,
     )
 
 
 def make_ctk_entry(parent, app=None, textvariable=None, width=0, height=36, show=None,
                    font_size=13, corner_radius=10, border_color=None, focus_color=None, fg_color=None):
     """Tạo ô nhập bo góc CustomTkinter. Trả về (outer_widget, inner_tk_entry) để tương thích 100%."""
-    ent_bg = fg_color or getattr(app, "entry_bg", "#15151B")
-    ent_fg = getattr(app, "entry_fg", "#FFFFFF")
-    accent = focus_color or getattr(app, "btn_color", "#00ADB5")
-    div_col = border_color or getattr(app, "divider_color", ent_bg)
+    tname, _pal, owner = _resolve_ctk_theme(app, parent)
+    if tname == "neon":
+        ent_bg = fg_color or "#080B1A"
+        div_col = border_color or "#7B2CBF"
+        accent = focus_color or "#00F0FF"
+    elif tname == "mocha":
+        ent_bg = fg_color or "#2A293B"
+        div_col = border_color or "#45475A"
+        accent = focus_color or "#89DCEB"
+    else:
+        ent_bg = fg_color or getattr(owner, "entry_bg", "#15151B")
+        div_col = border_color or getattr(owner, "divider_color", ent_bg)
+        accent = focus_color or getattr(owner, "btn_color", "#00ADB5")
+    ent_fg = getattr(owner, "entry_fg", "#FFFFFF")
     if not CTK_AVAILABLE:
         kw_tk = {"font": ctk_font(font_size), "fg": ent_fg, "bg": ent_bg,
                  "relief": tk.FLAT, "bd": 3, "insertbackground": ent_fg}
@@ -877,7 +961,7 @@ def make_ctk_entry(parent, app=None, textvariable=None, width=0, height=36, show
         e_tk = tk.Entry(parent, **kw_tk)
         return e_tk, e_tk
 
-    sync_ctk_appearance(app or ent_bg)
+    sync_ctk_appearance(owner or ent_bg)
     kw = {
         "height": height,
         "corner_radius": corner_radius,
@@ -918,10 +1002,11 @@ def make_ctk_entry(parent, app=None, textvariable=None, width=0, height=36, show
 
 def make_ctk_checkbox(parent, text, variable=None, command=None, app=None, font_size=12):
     """Tạo checkbox bo góc hiện đại CustomTkinter."""
-    accent = getattr(app, "btn_color", "#00ADB5")
-    accent_h = getattr(app, "btn_hover", "#008B90")
-    txt_col = getattr(app, "text_white", "#FFFFFF")
-    bg_col = getattr(app, "card_color", getattr(app, "bg_color", "#1E1E24"))
+    tname, _pal, owner = _resolve_ctk_theme(app, parent)
+    accent = "#00F0FF" if tname == "neon" else ("#A6E3A1" if tname == "mocha" else getattr(owner, "btn_color", "#00ADB5"))
+    accent_h = "#42F0FF" if tname == "neon" else ("#8BD885" if tname == "mocha" else getattr(owner, "btn_hover", "#008B90"))
+    txt_col = getattr(owner, "text_white", "#FFFFFF")
+    bg_col = getattr(owner, "card_color", getattr(owner, "bg_color", "#1E1E24"))
     if not CTK_AVAILABLE:
         return tk.Checkbutton(
             parent, text=text, variable=variable, command=command,
@@ -934,7 +1019,8 @@ def make_ctk_checkbox(parent, text, variable=None, command=None, app=None, font_
         parent, text=text, variable=variable, command=command,
         font=ctk_font(font_size), text_color=txt_col,
         fg_color=accent, hover_color=accent_h,
-        border_color=getattr(app, "text_gray", "#6B7280"),
+        border_color="#7B2CBF" if tname == "neon" else getattr(owner, "text_gray", "#6B7280"),
+        checkmark_color="#11111B" if _is_light(accent) else "#FFFFFF",
         focus_border=accent,
     )
 
@@ -950,6 +1036,35 @@ def _make_top_banner_header(card_frame, text, banner_bg, text_col, font_obj, hei
     lbl.pack(expand=True, fill=tk.BOTH, padx=8)
     lbl.lift()
     return banner
+
+
+def make_ctk_dialog_header(card_frame, text, app=None, variant="peach", font_size=15, pady=(14, 6), padx=16):
+    """Tiêu đề hộp thoại đồng bộ giao diện: dải màu Pastel phủ đầu thẻ cho Mocha, chữ Neon rực rỡ cho Neon."""
+    tname, _pal, owner = _resolve_ctk_theme(app, card_frame)
+    if CTK_AVAILABLE and tname == "mocha":
+        banner_map = {
+            "peach": "#FAB387",
+            "sky": "#89DCEB",
+            "mauve": "#CBA6F7",
+            "danger": "#F38BA8",
+            "green": "#A6E3A1",
+        }
+        b_col = banner_map.get(variant, "#FAB387")
+        return _make_top_banner_header(card_frame, text, b_col, "#11111B", ctk_font(font_size, "bold"), height=40, corner_radius=13)
+    if tname == "neon":
+        neon_map = {
+            "peach": "#FF4D99",
+            "sky": "#00F0FF",
+            "mauve": "#D946EF",
+            "danger": "#FF3D71",
+            "green": "#39FF6A",
+        }
+        fg_col = neon_map.get(variant, "#00F0FF")
+    else:
+        fg_col = "#E05252" if variant == "danger" else getattr(owner, "btn_color", "#00ADB5")
+    lbl = make_ctk_label(card_frame, text=text, app=owner, fg=fg_col, font_size=font_size, bold=True)
+    lbl.pack(pady=pady, padx=padx)
+    return lbl
 
 
 def build_main_window_ctk(self, E, app_font, menu_ready=True):

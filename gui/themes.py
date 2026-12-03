@@ -46,33 +46,221 @@ SUPPORTED_THEMES = (
     "custom",
 )
 
+_ACTIVE_THEME_NAME = None
 
-def apply_window_titlebar_theme(win, theme_name):
-    """Đồng bộ màu thanh tiêu đề cửa sổ Windows 10/11 (DWM) cho giao diện tối đặc biệt."""
+
+def _read_saved_theme_from_disk():
+    import os
+    import json
+    import sys
+    candidates = []
+    try:
+        from pclist import get_app_data_dir
+        candidates.append(os.path.join(get_app_data_dir(), "window_config.json"))
+    except Exception:
+        pass
+    try:
+        from core.config import app_dir
+        candidates.append(os.path.join(app_dir, "Data", "window_config.json"))
+        candidates.append(os.path.join(app_dir, "window_config.json"))
+    except Exception:
+        pass
+    if getattr(sys, "frozen", False):
+        exe_d = os.path.dirname(os.path.abspath(sys.executable))
+        candidates.append(os.path.join(exe_d, "Data", "window_config.json"))
+    for p in candidates:
+        try:
+            if p and os.path.exists(p):
+                with open(p, "r", encoding="utf-8") as f:
+                    t = json.load(f).get("theme")
+                if t in SUPPORTED_THEMES:
+                    return t
+        except Exception:
+            pass
+    return "dark"
+
+
+def get_active_theme_name(widget_or_app=None):
+    """Lấy tên theme đang áp dụng từ widget/cửa sổ cha hoặc từ cấu hình đĩa (hỗ trợ cả tiến trình con Viewer/FileManager)."""
+    cur = widget_or_app
+    visited = 0
+    while cur is not None and visited < 12:
+        visited += 1
+        t = getattr(cur, "_last_applied_theme", None)
+        if t in SUPPORTED_THEMES:
+            return t
+        ct = getattr(cur, "current_theme", None)
+        if ct is not None and hasattr(ct, "get"):
+            try:
+                v = ct.get()
+                if v in SUPPORTED_THEMES:
+                    return v
+            except Exception:
+                pass
+        cur = getattr(cur, "master", None)
+    if _ACTIVE_THEME_NAME in SUPPORTED_THEMES:
+        return _ACTIVE_THEME_NAME
+    return _read_saved_theme_from_disk()
+
+
+def resolve_theme_owner_palette(widget_or_app=None):
+    """Trả về (theme_name, palette_dict, app_owner_or_proxy) luôn đầy đủ thuộc tính màu sắc cho mọi dialog."""
+    tname = get_active_theme_name(widget_or_app)
+    pal = dict(get_theme_palette(tname))
+    cur = widget_or_app
+    visited = 0
+    owner = None
+    while cur is not None and visited < 12:
+        visited += 1
+        if hasattr(cur, "bg_color") and hasattr(cur, "card_color") and hasattr(cur, "btn_color"):
+            owner = cur
+            break
+        cur = getattr(cur, "master", None)
+    if owner is not None:
+        return tname, pal, owner
+
+    class _ThemeProxy:
+        pass
+
+    proxy = _ThemeProxy()
+    proxy._last_applied_theme = tname
+    for k, v in pal.items():
+        setattr(proxy, k, v)
+    auto_open_bg, auto_open_fg = compute_open_group_colors(pal["card_color"], pal["btn_color"])
+    proxy.btn_cancel_bg = pal.get("btn_cancel_bg", "#3A3A4A")
+    proxy.btn_cancel_fg = pal.get("btn_cancel_fg", "#FFFFFF")
+    proxy.group_open_bg = pal.get("group_open_bg", auto_open_bg)
+    proxy.group_open_fg = pal.get("group_open_fg", auto_open_fg)
+    proxy.status_ok_color = pal.get("status_ok_fg", "#2ECC71")
+    return tname, pal, proxy
+
+
+def _hex_to_colorref(hex_color):
+    r, g, b = _parse_hex_rgb(hex_color, (30, 30, 36))
+    return (b << 16) | (g << 8) | r
+
+
+def apply_window_titlebar_theme(win, theme_name=None):
+    """Đồng bộ màu thanh tiêu đề cửa sổ Windows 10/11 (DWM) cho cả cửa sổ chính và mọi hộp thoại Toplevel."""
     import sys
     if sys.platform != "win32" or win is None:
         return
-    if theme_name not in ("neon", "mocha"):
+    try:
+        if not win.winfo_exists() or win.overrideredirect():
+            return
+    except Exception:
         return
+    tname = theme_name or get_active_theme_name(win)
+    pal = get_theme_palette(tname)
+    bg_hex = pal.get("bg_color", "#1E1E24")
+    r, g, b = _parse_hex_rgb(bg_hex, (30, 30, 36))
+    is_dark = (0.299 * r + 0.587 * g + 0.114 * b) < 150
     try:
         import ctypes
-        hwnd = int(win.frame(), 16) if hasattr(win, "frame") else int(win.winfo_id())
+        hwnd = 0
+        try:
+            if hasattr(win, "frame"):
+                hwnd = int(win.frame(), 16)
+        except Exception:
+            hwnd = 0
+        if not hwnd:
+            raw_id = int(win.winfo_id())
+            parent_id = ctypes.windll.user32.GetParent(raw_id)
+            hwnd = parent_id or raw_id
         if not hwnd:
             return
         dwmapi = ctypes.windll.dwmapi
-        dark_mode = ctypes.c_int(1)
-        # DWMWA_USE_IMMERSIVE_DARK_MODE (20 trên Win10 20H1+ / Win11, fallback 19)
-        if dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), 20, ctypes.byref(dark_mode), ctypes.sizeof(dark_mode)) != 0:
-            dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), 19, ctypes.byref(dark_mode), ctypes.sizeof(dark_mode))
-        # DWMWA_CAPTION_COLOR (35) & DWMWA_TEXT_COLOR (36) trên Windows 11 (COLORREF = 0x00BBGGRR)
-        if theme_name == "neon":
-            cap_col = ctypes.c_uint32(0x00281317)  # #171328
-            txt_col = ctypes.c_uint32(0x00FFF000)  # #00F0FF
+        dark_flag = ctypes.c_int(1 if is_dark else 0)
+        if dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), 20, ctypes.byref(dark_flag), ctypes.sizeof(dark_flag)) != 0:
+            dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), 19, ctypes.byref(dark_flag), ctypes.sizeof(dark_flag))
+        if tname == "neon":
+            cap_hex, txt_hex = "#141028", "#00F0FF"
+        elif tname == "mocha":
+            cap_hex, txt_hex = "#181825", "#CDD6F4"
         else:
-            cap_col = ctypes.c_uint32(0x00251818)  # #181825
-            txt_col = ctypes.c_uint32(0x00F4D6CD)  # #CDD6F4
+            cap_hex = pal.get("card_color", bg_hex)
+            txt_hex = pal.get("text_white", "#FFFFFF" if is_dark else "#1C1C21")
+        cap_col = ctypes.c_uint32(_hex_to_colorref(cap_hex))
+        txt_col = ctypes.c_uint32(_hex_to_colorref(txt_hex))
         dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), 35, ctypes.byref(cap_col), ctypes.sizeof(cap_col))
         dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(hwnd), 36, ctypes.byref(txt_col), ctypes.sizeof(txt_col))
+    except Exception:
+        pass
+
+
+def apply_ttk_theme_styles(master=None, theme_name=None):
+    """Đồng bộ màu thanh cuộn ttk.Scrollbar, Treeview và Progressbar theo bảng màu hiện tại."""
+    try:
+        from tkinter import ttk
+        tname = theme_name or get_active_theme_name(master)
+        pal = get_theme_palette(tname)
+        style = ttk.Style(master)
+        try:
+            if style.theme_use() in ("vista", "winnative", "xpnative"):
+                style.theme_use("clam")
+        except Exception:
+            pass
+        trough = pal["entry_bg"]
+        thumb = pal["divider_color"]
+        thumb_active = pal["btn_color"]
+        card = pal["card_color"]
+        txt = pal["text_white"]
+        sel_bg = "#7B2CBF" if tname == "neon" else ("#45475A" if tname == "mocha" else pal["btn_color"])
+        sel_fg = "#FFFFFF" if tname in ("neon", "mocha", "dark", "gray") else ("#11111B" if _parse_hex_rgb(sel_bg)[1] > 170 else "#FFFFFF")
+        hdr_bg = "#1A1638" if tname == "neon" else ("#313244" if tname == "mocha" else pal["card_color"])
+        hdr_fg = "#00F0FF" if tname == "neon" else ("#CBA6F7" if tname == "mocha" else txt)
+
+        style.configure(
+            "Vertical.TScrollbar",
+            gripcount=0,
+            background=thumb,
+            darkcolor=trough,
+            lightcolor=trough,
+            troughcolor=trough,
+            bordercolor=trough,
+            arrowcolor=pal["text_gray"],
+            arrowsize=12,
+        )
+        style.map(
+            "Vertical.TScrollbar",
+            background=[("active", thumb_active), ("pressed", thumb_active)],
+        )
+        style.configure(
+            "ERD.Treeview",
+            background=trough,
+            fieldbackground=trough,
+            foreground=txt,
+            bordercolor=pal["divider_color"],
+            lightcolor=trough,
+            darkcolor=trough,
+            rowheight=24,
+        )
+        style.map(
+            "ERD.Treeview",
+            background=[("selected", sel_bg)],
+            foreground=[("selected", sel_fg)],
+        )
+        style.configure(
+            "ERD.Treeview.Heading",
+            background=hdr_bg,
+            foreground=hdr_fg,
+            bordercolor=pal["divider_color"],
+            relief="flat",
+            font=("Segoe UI", 9, "bold"),
+        )
+        style.map(
+            "ERD.Treeview.Heading",
+            background=[("active", pal["divider_color"])],
+        )
+        bar_col = "#00F0FF" if tname == "neon" else ("#A6E3A1" if tname == "mocha" else pal["btn_color"])
+        style.configure(
+            "ERD.Horizontal.TProgressbar",
+            troughcolor=trough,
+            background=bar_col,
+            bordercolor=pal["divider_color"],
+            lightcolor=bar_col,
+            darkcolor=bar_col,
+        )
     except Exception:
         pass
 
@@ -283,7 +471,9 @@ def setup_app_theme(app, config_file):
             pass
             
 
+    global _ACTIVE_THEME_NAME
     app._last_applied_theme = app.current_theme.get()
+    _ACTIVE_THEME_NAME = app._last_applied_theme
     pal = get_theme_palette(app._last_applied_theme)
     app.bg_color = pal["bg_color"]
     app.card_color = pal["card_color"]
@@ -302,13 +492,13 @@ def setup_app_theme(app, config_file):
     app.status_ok_color = pal.get("status_ok_fg", "#2ECC71")
 
     app.config(bg=app.bg_color)
+    apply_ttk_theme_styles(app, app._last_applied_theme)
 
-    if app._last_applied_theme in ("neon", "mocha"):
-        try:
-            app.after(10, lambda: apply_window_titlebar_theme(app, app._last_applied_theme))
-            app.bind("<Map>", lambda _e: apply_window_titlebar_theme(app, app._last_applied_theme), add="+")
-        except Exception:
-            pass
+    try:
+        app.after(10, lambda: apply_window_titlebar_theme(app, app._last_applied_theme))
+        app.bind("<Map>", lambda _e: apply_window_titlebar_theme(app, app._last_applied_theme), add="+")
+    except Exception:
+        pass
     
     if app._last_applied_theme == "crystal":
         try:

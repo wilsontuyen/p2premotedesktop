@@ -58,18 +58,29 @@ class ProgressDialog(tk.Toplevel):
             except Exception:
                 pass
             self.resizable(False, False)
-        self.configure(bg="#FFFFFF", highlightbackground="#CCCCCC", highlightthickness=1)
+        from gui.themes import resolve_theme_owner_palette, apply_ttk_theme_styles
+        _tname, _pal, _owner = resolve_theme_owner_palette(parent)
+        apply_ttk_theme_styles(self, _tname)
+        _surf_bg = _pal["card_color"]
+        _bar_bg = _pal["entry_bg"]
+        _border_col = "#00EEFF" if _tname == "neon" else ("#45475A" if _tname == "mocha" else _pal["divider_color"])
+        _pct_col = "#00F0FF" if _tname == "neon" else ("#A6E3A1" if _tname == "mocha" else _pal["btn_color"])
+        _txt_main = _pal["text_white"]
+        _txt_sub = _pal["text_gray"]
+        _title_bg = "#141028" if _tname == "neon" else ("#FAB387" if _tname == "mocha" else _pal["entry_bg"])
+        _title_fg = "#00F0FF" if _tname == "neon" else ("#11111B" if _tname == "mocha" else _txt_main)
+        self.configure(bg=_surf_bg, highlightbackground=_border_col, highlightthickness=2 if _tname == "neon" else 1)
         self._scale = ui_scale(self)
         S = lambda v: int(round(v * self._scale))
 
         self._drag_offset_x = 0
         self._drag_offset_y = 0
         if self._embed:
-            title_bg = "#F3F3F3"
+            title_bg = _title_bg
             self.title_bar = tk.Frame(self, bg=title_bg, height=S(28))
             self.title_bar.pack(fill=tk.X, side=tk.TOP)
             self.title_bar.pack_propagate(False)
-            self.title_lbl = tk.Label(self.title_bar, text=title_text, bg=title_bg, fg="#333333", font=(_DIALOG_FONT, 9, "bold"))
+            self.title_lbl = tk.Label(self.title_bar, text=title_text, bg=title_bg, fg=_title_fg, font=(_DIALOG_FONT, 9, "bold"))
             self.title_lbl.pack(side=tk.LEFT, padx=S(10), pady=S(4))
             for widget in (self.title_bar, self.title_lbl):
                 widget.bind("<ButtonPress-1>", self._start_drag)
@@ -95,7 +106,7 @@ class ProgressDialog(tk.Toplevel):
         self.stack_index = max(0, int(stack_index or 0))
         self.job_id = job_id
         
-        top_frame = tk.Frame(self, bg="#FFFFFF")
+        top_frame = tk.Frame(self, bg=_surf_bg)
         top_frame.pack(fill=tk.X, padx=S(12), pady=(S(8), S(4)))
         
         self.item_kind = "folder" if str(item_kind or "").lower() == "folder" else "file"
@@ -110,16 +121,16 @@ class ProgressDialog(tk.Toplevel):
         self.lbl_action = tk.Label(
             top_frame,
             text=action_text,
-            font=(_DIALOG_FONT, 9), fg="#000000", bg="#FFFFFF",
+            font=(_DIALOG_FONT, 9, "bold"), fg=_txt_main, bg=_surf_bg,
             anchor="w"
         )
         self.lbl_action.pack(fill=tk.X)
 
-        dest_row = tk.Frame(top_frame, bg="#FFFFFF")
+        dest_row = tk.Frame(top_frame, bg=_surf_bg)
         dest_row.pack(fill=tk.X, pady=(S(2), 0))
         self.lbl_percent = tk.Label(
             dest_row, text="0%", font=(_DIALOG_FONT, 16, "bold"),
-            fg="#0066CC", bg="#FFFFFF", anchor="e"
+            fg=_pct_col, bg=_surf_bg, anchor="e"
         )
         self.lbl_percent.pack(side=tk.RIGHT, padx=(S(8), 0))
 
@@ -128,7 +139,7 @@ class ProgressDialog(tk.Toplevel):
             self.lbl_dest = tk.Label(
                 dest_row,
                 text=_("Thư mục đích") + ": " + dest_text,
-                font=(_DIALOG_FONT, 9), fg="#555555", bg="#FFFFFF",
+                font=(_DIALOG_FONT, 9), fg=_txt_sub, bg=_surf_bg,
                 anchor="w", justify="left", wraplength=S(300)
             )
             self.lbl_dest.pack(side=tk.LEFT, fill=tk.X, expand=True)
@@ -140,29 +151,32 @@ class ProgressDialog(tk.Toplevel):
             text=_("({done} trên {total})  {percent}%  {speed}  {eta}").format(
                 done="0 B", total=self.format_size(self._work_total()), percent=0, speed=_("-- MB/s"), eta=_("-- giây")
             ),
-            font=(_DIALOG_FONT, 9), fg="#000000", bg="#FFFFFF", anchor="w"
+            font=(_DIALOG_FONT, 9), fg=_txt_main, bg=_surf_bg, anchor="w"
         )
         self.lbl_stats1.pack(fill=tk.X, pady=(S(2), S(4)))
         
-        self.prog1 = ttk.Progressbar(top_frame, orient="horizontal", length=S(360), mode="determinate")
+        self.prog1 = ttk.Progressbar(top_frame, orient="horizontal", length=S(360), mode="determinate", style="ERD.Horizontal.TProgressbar")
         self.prog1.pack(fill=tk.X)
         
-        bottom_frame = tk.Frame(self, bg="#F0F0F0", height=S(40))
+        bottom_frame = tk.Frame(self, bg=_bar_bg, height=S(40))
         bottom_frame.pack(fill=tk.X, side=tk.BOTTOM)
         bottom_frame.pack_propagate(False)
         
-        sep = tk.Frame(self, height=1, bg="#DFDFDF", bd=0)
+        sep = tk.Frame(self, height=1, bg=_border_col, bd=0)
         sep.pack(fill=tk.X, side=tk.BOTTOM)
         
         if self.on_cancel:
+            _canc_bg = _owner.btn_cancel_bg
+            _canc_fg = _owner.btn_cancel_fg
+            _canc_hov = "#3D2470" if _tname == "neon" else ("#4E516B" if _tname == "mocha" else _pal["divider_color"])
             btn_cancel = tk.Button(
-                bottom_frame, text=_("Hủy"), font=(_DIALOG_FONT, 9),
-                fg="#000000", bg="#E1E1E1", activeforeground="#000000", activebackground="#E5F1FB",
+                bottom_frame, text=_("Hủy"), font=(_DIALOG_FONT, 9, "bold"),
+                fg=_canc_fg, bg=_canc_bg, activeforeground=_canc_fg, activebackground=_canc_hov,
                 relief=tk.FLAT, bd=1, width=10, command=self.trigger_cancel
             )
             btn_cancel.pack(side=tk.RIGHT, padx=S(12), pady=S(6))
-            def btn_enter(event): btn_cancel.configure(bg="#E5F1FB", bd=1)
-            def btn_leave(event): btn_cancel.configure(bg="#E1E1E1", bd=1)
+            def btn_enter(event): btn_cancel.configure(bg=_canc_hov, bd=1)
+            def btn_leave(event): btn_cancel.configure(bg=_canc_bg, bd=1)
             btn_cancel.bind("<Enter>", btn_enter)
             btn_cancel.bind("<Leave>", btn_leave)
             btn_cancel.bind("<Return>", lambda e: (self.trigger_cancel(), "break")[1])

@@ -219,6 +219,12 @@ def set_dialog_app_icon(win):
                     win._app_hicon = hicon
             except Exception:
                 pass
+        if sys.platform == "win32":
+            try:
+                from gui.themes import apply_window_titlebar_theme
+                apply_window_titlebar_theme(win)
+            except Exception:
+                pass
     except Exception:
         pass
 

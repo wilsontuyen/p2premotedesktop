@@ -809,7 +809,16 @@ class ClassicCopyDialog(tk.Toplevel):
         except Exception:
             self.owner_hwnd = None
         self.resizable(False, False)
-        self.configure(bg="#FFFFFF")
+        from gui.themes import resolve_theme_owner_palette
+        _tname, _pal, _owner = resolve_theme_owner_palette(parent)
+        _surf_bg = _pal["card_color"]
+        _bottom_bg = _pal["entry_bg"]
+        _border_col = "#00EEFF" if _tname == "neon" else ("#45475A" if _tname == "mocha" else _pal["divider_color"])
+        _accent_col = "#00F0FF" if _tname == "neon" else ("#89DCEB" if _tname == "mocha" else _pal["btn_color"])
+        _hover_bg = "#1B254B" if _tname == "neon" else ("#313244" if _tname == "mocha" else _pal["group_open_bg"])
+        _txt_main = _pal["text_white"]
+        _txt_sub = _pal["text_gray"]
+        self.configure(bg=_surf_bg)
         # Không dùng Toplevel.geometry (bị DPI scale) — layout 520x420 bị vỡ, không bấm được.
         
         try:
@@ -842,14 +851,14 @@ class ClassicCopyDialog(tk.Toplevel):
         
         lbl_title = tk.Label(
             self, text=_("Đã có tệp cùng tên trong thư mục này."),
-            font=(_DIALOG_FONT, 12), fg="#003399", bg="#FFFFFF", anchor="w", justify=tk.LEFT,
+            font=(_DIALOG_FONT, 12, "bold"), fg=_accent_col, bg=_surf_bg, anchor="w", justify=tk.LEFT,
             wraplength=S(460)
         )
         lbl_title.pack(fill=tk.X, padx=S(24), pady=(S(20), S(2)))
         
         lbl_sub = tk.Label(
             self, text=_("Bấm vào tệp bạn muốn giữ lại"),
-            font=(_DIALOG_FONT, 9), fg="#000000", bg="#FFFFFF", anchor="w", wraplength=S(460)
+            font=(_DIALOG_FONT, 9), fg=_txt_main, bg=_surf_bg, anchor="w", wraplength=S(460)
         )
         lbl_sub.pack(fill=tk.X, padx=S(24), pady=(0, S(15)))
         
@@ -894,10 +903,10 @@ class ClassicCopyDialog(tk.Toplevel):
             return children
             
         def setup_command_link(frame, action_val):
-            normal_bg = "#FFFFFF"
-            hover_bg = "#E5F1FB"
-            normal_border = "#FFFFFF"
-            hover_border = "#0066CC"
+            normal_bg = _surf_bg
+            hover_bg = _hover_bg
+            normal_border = _pal["divider_color"]
+            hover_border = _accent_col
             
             frame.configure(background=normal_bg, highlightbackground=normal_border, highlightcolor=hover_border, highlightthickness=1, bd=0, takefocus=1)
             frame._is_kb_focusable = True
@@ -952,7 +961,7 @@ class ClassicCopyDialog(tk.Toplevel):
                 
         def make_arrow(parent):
             # Vẽ mũi tên trên Canvas (glyph "→" font 16pt lệch baseline so với tiêu đề 10pt).
-            return tk.Canvas(parent, width=S(22), height=S(20), bg="#FFFFFF", highlightthickness=0, bd=0)
+            return tk.Canvas(parent, width=S(22), height=S(20), bg=_surf_bg, highlightthickness=0, bd=0)
 
         def draw_arrow(cv, ref_label):
             # Cao bằng dòng tiêu đề, mũi tên nằm giữa dòng.
@@ -963,83 +972,83 @@ class ClassicCopyDialog(tk.Toplevel):
             cv.delete("all")
             y = h / 2.0 + S(1)  # bù nhẹ: tâm chữ thị giác thấp hơn tâm line-height
             cv.create_line(
-                S(2), y, w - S(2), y, fill="#0066CC", width=max(2, S(2)),
+                S(2), y, w - S(2), y, fill=_accent_col, width=max(2, S(2)),
                 arrow=tk.LAST, arrowshape=(S(8), S(9), S(4)), capstyle=tk.ROUND,
             )
 
         # Link 1: Copy and Replace
-        link1 = tk.Frame(self, bg="#FFFFFF")
+        link1 = tk.Frame(self, bg=_surf_bg)
         link1.pack(fill=tk.X, padx=S(24), pady=S(5))
         
         lbl_arrow1 = make_arrow(link1)
         lbl_arrow1.pack(side=tk.LEFT, anchor="n", padx=(S(5), S(5)))
         
-        right_content1 = tk.Frame(link1, bg="#FFFFFF")
+        right_content1 = tk.Frame(link1, bg=_surf_bg)
         right_content1.pack(fill=tk.BOTH, expand=True, side=tk.LEFT)
         
-        lbl_title1 = tk.Label(right_content1, text=_("Sao chép và thay thế"), font=(_DIALOG_FONT, 10, "bold"), fg="#0066CC", bg="#FFFFFF", anchor="w")
+        lbl_title1 = tk.Label(right_content1, text=_("Sao chép và thay thế"), font=(_DIALOG_FONT, 10, "bold"), fg=_accent_col, bg=_surf_bg, anchor="w")
         lbl_title1.pack(fill=tk.X)
         draw_arrow(lbl_arrow1, lbl_title1)
         
-        lbl_desc1 = tk.Label(right_content1, text=_("Thay thế tệp trong thư mục đích bằng tệp bạn đang sao chép:"), font=(_DIALOG_FONT, 9), fg="#000000", bg="#FFFFFF", anchor="w", wraplength=S(430), justify=tk.LEFT)
+        lbl_desc1 = tk.Label(right_content1, text=_("Thay thế tệp trong thư mục đích bằng tệp bạn đang sao chép:"), font=(_DIALOG_FONT, 9), fg=_txt_main, bg=_surf_bg, anchor="w", wraplength=S(430), justify=tk.LEFT)
         lbl_desc1.pack(fill=tk.X, pady=(0, S(5)))
         
-        info_frame1 = tk.Frame(right_content1, bg="#FFFFFF")
+        info_frame1 = tk.Frame(right_content1, bg=_surf_bg)
         info_frame1.pack(fill=tk.X, padx=(S(10), 0))
         
         if self.src_icon:
-            lbl_icon1 = tk.Label(info_frame1, image=self.src_icon, bg="#FFFFFF")
+            lbl_icon1 = tk.Label(info_frame1, image=self.src_icon, bg=_surf_bg)
             lbl_icon1.pack(side=tk.LEFT, anchor="n", padx=(0, S(10)))
             
-        info_text1 = tk.Frame(info_frame1, bg="#FFFFFF")
+        info_text1 = tk.Frame(info_frame1, bg=_surf_bg)
         info_text1.pack(side=tk.LEFT, fill=tk.X)
         
         target_loc_path = dest_info.get("path") or source_info.get("path")
-        tk.Label(info_text1, text=filename, font=(_DIALOG_FONT, 9, "bold"), fg="#000000", bg="#FFFFFF", anchor="w").pack(fill=tk.X)
-        tk.Label(info_text1, text=format_location_info(target_loc_path), font=(_DIALOG_FONT, 9), fg="#555555", bg="#FFFFFF", anchor="w").pack(fill=tk.X)
-        tk.Label(info_text1, text=_("Kích thước: {size}").format(size=format_size(source_info.get("size", 0))), font=(_DIALOG_FONT, 9), fg="#555555", bg="#FFFFFF", anchor="w").pack(fill=tk.X)
-        tk.Label(info_text1, text=_("Ngày sửa đổi: {date}").format(date=format_time(source_info.get("mtime", 0))), font=(_DIALOG_FONT, 9), fg="#555555", bg="#FFFFFF", anchor="w").pack(fill=tk.X)
+        tk.Label(info_text1, text=filename, font=(_DIALOG_FONT, 9, "bold"), fg=_txt_main, bg=_surf_bg, anchor="w").pack(fill=tk.X)
+        tk.Label(info_text1, text=format_location_info(target_loc_path), font=(_DIALOG_FONT, 9), fg=_txt_sub, bg=_surf_bg, anchor="w").pack(fill=tk.X)
+        tk.Label(info_text1, text=_("Kích thước: {size}").format(size=format_size(source_info.get("size", 0))), font=(_DIALOG_FONT, 9), fg=_txt_sub, bg=_surf_bg, anchor="w").pack(fill=tk.X)
+        tk.Label(info_text1, text=_("Ngày sửa đổi: {date}").format(date=format_time(source_info.get("mtime", 0))), font=(_DIALOG_FONT, 9), fg=_txt_sub, bg=_surf_bg, anchor="w").pack(fill=tk.X)
         
         setup_command_link(link1, "replace")
         
         # Link 2: Don't Copy
-        link2 = tk.Frame(self, bg="#FFFFFF")
+        link2 = tk.Frame(self, bg=_surf_bg)
         link2.pack(fill=tk.X, padx=S(24), pady=S(5))
         
         lbl_arrow2 = make_arrow(link2)
         lbl_arrow2.pack(side=tk.LEFT, anchor="n", padx=(S(5), S(5)))
         
-        right_content2 = tk.Frame(link2, bg="#FFFFFF")
+        right_content2 = tk.Frame(link2, bg=_surf_bg)
         right_content2.pack(fill=tk.BOTH, expand=True, side=tk.LEFT)
         
-        lbl_title2 = tk.Label(right_content2, text=_("Không sao chép"), font=(_DIALOG_FONT, 10, "bold"), fg="#0066CC", bg="#FFFFFF", anchor="w")
+        lbl_title2 = tk.Label(right_content2, text=_("Không sao chép"), font=(_DIALOG_FONT, 10, "bold"), fg=_accent_col, bg=_surf_bg, anchor="w")
         lbl_title2.pack(fill=tk.X)
         draw_arrow(lbl_arrow2, lbl_title2)
         
-        lbl_desc2 = tk.Label(right_content2, text=_("Không thay đổi tệp nào. Giữ nguyên tệp trong thư mục đích:"), font=(_DIALOG_FONT, 9), fg="#000000", bg="#FFFFFF", anchor="w", wraplength=S(430), justify=tk.LEFT)
+        lbl_desc2 = tk.Label(right_content2, text=_("Không thay đổi tệp nào. Giữ nguyên tệp trong thư mục đích:"), font=(_DIALOG_FONT, 9), fg=_txt_main, bg=_surf_bg, anchor="w", wraplength=S(430), justify=tk.LEFT)
         lbl_desc2.pack(fill=tk.X, pady=(0, S(5)))
         
-        info_frame2 = tk.Frame(right_content2, bg="#FFFFFF")
+        info_frame2 = tk.Frame(right_content2, bg=_surf_bg)
         info_frame2.pack(fill=tk.X, padx=(S(10), 0))
         
         if self.dest_icon:
-            lbl_icon2 = tk.Label(info_frame2, image=self.dest_icon, bg="#FFFFFF")
+            lbl_icon2 = tk.Label(info_frame2, image=self.dest_icon, bg=_surf_bg)
             lbl_icon2.pack(side=tk.LEFT, anchor="n", padx=(0, S(10)))
             
-        info_text2 = tk.Frame(info_frame2, bg="#FFFFFF")
+        info_text2 = tk.Frame(info_frame2, bg=_surf_bg)
         info_text2.pack(side=tk.LEFT, fill=tk.X)
         
-        tk.Label(info_text2, text=filename, font=(_DIALOG_FONT, 9, "bold"), fg="#000000", bg="#FFFFFF", anchor="w").pack(fill=tk.X)
-        tk.Label(info_text2, text=format_location_info(dest_info.get("path")), font=(_DIALOG_FONT, 9), fg="#555555", bg="#FFFFFF", anchor="w").pack(fill=tk.X)
-        tk.Label(info_text2, text=_("Kích thước: {size}").format(size=format_size(dest_info.get("size", 0))), font=(_DIALOG_FONT, 9), fg="#555555", bg="#FFFFFF", anchor="w").pack(fill=tk.X)
-        tk.Label(info_text2, text=_("Ngày sửa đổi: {date}").format(date=format_time(dest_info.get("mtime", 0))), font=(_DIALOG_FONT, 9), fg="#555555", bg="#FFFFFF", anchor="w").pack(fill=tk.X)
+        tk.Label(info_text2, text=filename, font=(_DIALOG_FONT, 9, "bold"), fg=_txt_main, bg=_surf_bg, anchor="w").pack(fill=tk.X)
+        tk.Label(info_text2, text=format_location_info(dest_info.get("path")), font=(_DIALOG_FONT, 9), fg=_txt_sub, bg=_surf_bg, anchor="w").pack(fill=tk.X)
+        tk.Label(info_text2, text=_("Kích thước: {size}").format(size=format_size(dest_info.get("size", 0))), font=(_DIALOG_FONT, 9), fg=_txt_sub, bg=_surf_bg, anchor="w").pack(fill=tk.X)
+        tk.Label(info_text2, text=_("Ngày sửa đổi: {date}").format(date=format_time(dest_info.get("mtime", 0))), font=(_DIALOG_FONT, 9), fg=_txt_sub, bg=_surf_bg, anchor="w").pack(fill=tk.X)
         
         setup_command_link(link2, "skip")
         
-        sep = tk.Frame(self, height=1, bg="#D0D0D0", bd=0)
+        sep = tk.Frame(self, height=1, bg=_border_col, bd=0)
         sep.pack(fill=tk.X, side=tk.BOTTOM, pady=(0, 0))
         
-        bottom_bar = tk.Frame(self, bg="#F0F0F0", height=S(48))
+        bottom_bar = tk.Frame(self, bg=_bottom_bg, height=S(48))
         bottom_bar.pack(fill=tk.X, side=tk.BOTTOM)
         bottom_bar.pack_propagate(False)
         
@@ -1047,21 +1056,25 @@ class ClassicCopyDialog(tk.Toplevel):
         if has_multiple:
             chk = tk.Checkbutton(
                 bottom_bar, text=_("Áp dụng cho mọi xung đột"), font=(_DIALOG_FONT, 9),
-                variable=self.var_all, bg="#F0F0F0", activebackground="#F0F0F0", bd=0
+                variable=self.var_all, bg=_bottom_bg, fg=_txt_main, selectcolor=_surf_bg,
+                activebackground=_bottom_bg, activeforeground=_txt_main, bd=0
             )
             chk.pack(side=tk.LEFT, padx=S(24), pady=S(10))
             
+        _canc_bg = _owner.btn_cancel_bg
+        _canc_fg = _owner.btn_cancel_fg
         btn_cancel = tk.Button(
-            bottom_bar, text=_("Hủy"), font=(_DIALOG_FONT, 9), width=10,
-            bg="#E1E1E1", fg="#000000", relief=tk.FLAT, bd=1, highlightthickness=0,
+            bottom_bar, text=_("Hủy"), font=(_DIALOG_FONT, 9, "bold"), width=10,
+            bg=_canc_bg, fg=_canc_fg, activeforeground=_canc_fg, activebackground=_hover_bg,
+            relief=tk.FLAT, bd=1, highlightthickness=0,
             command=self.on_cancel
         )
         btn_cancel.pack(side=tk.RIGHT, padx=S(24), pady=S(10))
         
         def btn_enter(event):
-            btn_cancel.configure(bg="#E5F1FB", bd=1)
+            btn_cancel.configure(bg=_hover_bg, bd=1)
         def btn_leave(event):
-            btn_cancel.configure(bg="#E1E1E1", bd=1)
+            btn_cancel.configure(bg=_canc_bg, bd=1)
         btn_cancel.bind("<Enter>", btn_enter)
         btn_cancel.bind("<Leave>", btn_leave)
         # Chặn Hủy nhận click Paste sót (đóng dialog ngay → không hỏi).
@@ -1266,13 +1279,15 @@ class ConfirmDialog(tk.Toplevel):
         super().__init__(parent)
         self.title(title)
         self.resizable(False, False)
-        bg_col = getattr(parent, "bg_color", "#1E1E24")
-        card_col = getattr(parent, "card_color", "#2A2A35")
-        txt_col = getattr(parent, "text_white", "#FFFFFF")
-        accent = getattr(parent, "btn_color", "#00ADB5")
-        accent_h = getattr(parent, "btn_hover", "#008B90")
-        canc_bg = getattr(parent, "btn_cancel_bg", "#3A3A4A")
-        canc_fg = getattr(parent, "btn_cancel_fg", "#FFFFFF")
+        from gui.themes import resolve_theme_owner_palette
+        _tname, _pal, owner = resolve_theme_owner_palette(parent)
+        bg_col = owner.bg_color
+        card_col = owner.card_color
+        txt_col = owner.text_white
+        accent = owner.btn_color
+        accent_h = owner.btn_hover
+        canc_bg = owner.btn_cancel_bg
+        canc_fg = owner.btn_cancel_fg
         self.configure(bg=bg_col)
         
         try:
@@ -1314,19 +1329,18 @@ class ConfirmDialog(tk.Toplevel):
             CTK_AVAILABLE = False
 
         if CTK_AVAILABLE:
+            from gui.ctk_ui import make_ctk_card, make_ctk_dialog_header
             sync_ctk_appearance(card_col)
-            card = CFrame(self, fg_color=card_col, corner_radius=14)
+            card = make_ctk_card(self, app=owner, corner_radius=14)
             card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
-            CLabel(card, text=title.upper(), font=ctk_font(15, "bold"), text_color=accent, anchor="w").pack(
-                pady=(14, 6), padx=18, anchor=tk.W
-            )
+            make_ctk_dialog_header(card, title.upper(), app=owner, variant="peach", font_size=14, pady=(14, 6), padx=18)
             CLabel(card, text=message, font=ctk_font(13), text_color=txt_col, justify=tk.LEFT,
-                   wraplength=370, anchor="w").pack(pady=(0, 14), padx=18, anchor=tk.W)
+                   wraplength=370, anchor="w").pack(pady=(4, 14), padx=18, anchor=tk.W)
             btn_frame = CFrame(card, fg_color="transparent", corner_radius=0)
             btn_frame.pack(fill=tk.X, padx=18, pady=(0, 14), side=tk.BOTTOM)
-            btn_yes = make_ctk_button(btn_frame, _("Đồng ý (Yes)"), _yes, app=parent, fg=accent, hover=accent_h, height=34)
+            btn_yes = make_ctk_button(btn_frame, _("Đồng ý (Yes)"), _yes, app=owner, height=34)
             btn_yes.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 5))
-            btn_no = make_ctk_button(btn_frame, _("Bỏ qua (No)"), _no, app=parent, fg=canc_bg, hover="#4B5563",
+            btn_no = make_ctk_button(btn_frame, _("Bỏ qua (No)"), _no, app=owner, fg=canc_bg, hover="#4B5563",
                                      text_color=canc_fg, height=34)
             btn_no.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(5, 0))
         else:
@@ -1373,13 +1387,15 @@ class InfoDialog(tk.Toplevel):
         self.withdraw()
         self.title(title)
         self.resizable(False, False)
-        bg_col = getattr(parent, "bg_color", "#1E1E24")
-        card_col = getattr(parent, "card_color", "#2A2A35")
-        txt_col = getattr(parent, "text_white", "#FFFFFF")
-        accent = getattr(parent, "btn_color", "#00ADB5")
-        accent_h = getattr(parent, "btn_hover", "#008B90")
-        canc_bg = getattr(parent, "btn_cancel_bg", "#3A3A4A")
-        canc_fg = getattr(parent, "btn_cancel_fg", "#FFFFFF")
+        from gui.themes import resolve_theme_owner_palette
+        _tname_info, _pal_info, owner = resolve_theme_owner_palette(parent)
+        bg_col = owner.bg_color
+        card_col = owner.card_color
+        txt_col = owner.text_white
+        accent = owner.btn_color
+        accent_h = owner.btn_hover
+        canc_bg = owner.btn_cancel_bg
+        canc_fg = owner.btn_cancel_fg
         self.configure(bg=bg_col)
         
         try:
@@ -1437,17 +1453,16 @@ class InfoDialog(tk.Toplevel):
 
         nav_btns = []
         if CTK_AVAILABLE:
+            from gui.ctk_ui import make_ctk_card, make_ctk_dialog_header
             sync_ctk_appearance(card_col)
-            card = CFrame(self, fg_color=card_col, corner_radius=14)
+            card = make_ctk_card(self, app=owner, corner_radius=14)
             card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
-            CLabel(card, text=title.upper(), font=ctk_font(15, "bold"), text_color=accent, anchor="w").pack(
-                pady=(14, 6), padx=18, anchor=tk.W
-            )
+            make_ctk_dialog_header(card, title.upper(), app=owner, variant="sky", font_size=14, pady=(14, 6), padx=18)
             CLabel(card, text=message, font=ctk_font(13), text_color=txt_col, justify=tk.LEFT,
-                   wraplength=430, anchor="w").pack(pady=(0, 14), padx=18, anchor=tk.W)
+                   wraplength=430, anchor="w").pack(pady=(4, 14), padx=18, anchor=tk.W)
             btn_frame = CFrame(card, fg_color="transparent", corner_radius=0)
             btn_frame.pack(fill=tk.X, padx=18, pady=(0, 14), side=tk.BOTTOM)
-            btn_ok = make_ctk_button(btn_frame, button_text, _ok, app=parent, fg=accent, hover=accent_h,
+            btn_ok = make_ctk_button(btn_frame, button_text, _ok, app=owner,
                                      width=120 if not show_cancel else 0, height=34)
             btn_ok.pack(side=tk.RIGHT if not show_cancel else tk.LEFT,
                         fill=tk.X if show_cancel else tk.NONE, expand=show_cancel,
@@ -1456,7 +1471,7 @@ class InfoDialog(tk.Toplevel):
             if show_cancel:
                 if cancel_text is None:
                     cancel_text = _("Hủy (Cancel)")
-                btn_cancel = make_ctk_button(btn_frame, cancel_text, _cancel, app=parent, fg=canc_bg,
+                btn_cancel = make_ctk_button(btn_frame, cancel_text, _cancel, app=owner, fg=canc_bg,
                                              hover="#4B5563", text_color=canc_fg, height=34)
                 btn_cancel.pack(side=tk.RIGHT, fill=tk.X, expand=True, padx=(5, 0))
                 nav_btns.append(btn_cancel)

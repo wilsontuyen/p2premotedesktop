@@ -732,7 +732,11 @@ class NetworkMixin:
 
         self._merge_stored_lan_peers_safe()
             
-        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, make_ctk_entry, make_ctk_checkbox, center_toplevel_96dpi
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, make_ctk_entry, make_ctk_checkbox, make_ctk_dialog_header, center_toplevel_96dpi
+        from gui.themes import apply_ttk_theme_styles
+        _cur_theme = getattr(self, "_last_applied_theme", "")
+        _is_neon = (_cur_theme == "neon")
+        _is_mocha = (_cur_theme == "mocha")
         dialog = tk.Toplevel(self)
         dialog.withdraw()  # Ẩn tạm thời để tính toán kích thước/vị trí tránh nháy hình
         self.lan_computers_dialog = dialog
@@ -740,6 +744,7 @@ class NetworkMixin:
         dialog.resizable(True, True)
         dialog.configure(bg=self.bg_color)
         dialog.transient(self)  # Gắn transient vào cửa sổ chính để không tạo thêm icon riêng trên Taskbar (giống Danh sách máy tính đã lưu)
+        apply_ttk_theme_styles(dialog, _cur_theme)
 
         w = 720
         h = 560
@@ -772,12 +777,14 @@ class NetworkMixin:
         dialog.focus_force()
 
         # Title
+        _lan_hdr_col = "#00F0FF" if _is_neon else ("#CBA6F7" if _is_mocha else self.btn_color)
+        _lan_sub_col = "#FF5593" if _is_neon else ("#F5B895" if _is_mocha else self.text_gray)
         lbl_title = make_ctk_label(dialog, text=_("📡 MÁY TÍNH TRONG MẠNG LAN & VPN"), app=self,
-                                   fg=self.btn_color, bg_fallback=self.bg_color, font_size=17, bold=True)
+                                   fg=_lan_hdr_col, bg_fallback=self.bg_color, font_size=17, bold=True)
         lbl_title.pack(pady=(12, 2))
 
         lbl_desc = make_ctk_label(dialog, text=_("Kết nối trực tiếp tốc độ cao qua mạng nội bộ hoặc VPN (không qua Signaling Server)"),
-                                  app=self, fg=self.text_gray, bg_fallback=self.bg_color, font_size=12, italic=True)
+                                  app=self, fg=_lan_sub_col, bg_fallback=self.bg_color, font_size=12, italic=True)
         lbl_desc.pack(pady=(0, 8))
 
         def get_custom_ip_file():
@@ -874,17 +881,32 @@ class NetworkMixin:
             init_start, init_end = default_start, default_end
 
         # IP Range Toolbar bo góc hiện đại
-        toolbar_bg = getattr(self, 'card_color', '#252836')
-        vpn_toolbar = make_ctk_card(dialog, app=self, fg_color=toolbar_bg, corner_radius=12)
+        toolbar_bg = "#151026" if _is_neon else ("#181825" if _is_mocha else getattr(self, 'card_color', '#252836'))
+        vpn_toolbar = make_ctk_card(
+            dialog, app=self, fg_color=toolbar_bg, corner_radius=12,
+            border_width=1 if (_is_neon or _is_mocha) else 0,
+            border_color="#FF3D94" if _is_neon else ("#45475A" if _is_mocha else None),
+        )
         vpn_toolbar.pack(fill=tk.X, padx=18, pady=(0, 6))
 
         tb_inner = make_ctk_card(vpn_toolbar, app=self, fg_color="transparent", corner_radius=0)
         tb_inner.pack(fill=tk.X, padx=12, pady=7)
 
-        btn_vpn_scan = make_ctk_button(
-            tb_inner, _("🔍 Quét dải IP"), None, app=self,
-            fg="#8E44AD", hover="#9B59B6", text_color="#FFFFFF", height=32, font_size=12
-        )
+        if _is_neon:
+            btn_vpn_scan = make_ctk_button(
+                tb_inner, _("🔍 Quét dải IP"), None, app=self,
+                gradient_stops=("#0FE8FF", "#8E5AE8", "#F218E5"), text_color="#FFFFFF", height=32, font_size=12
+            )
+        elif _is_mocha:
+            btn_vpn_scan = make_ctk_button(
+                tb_inner, _("🔍 Quét dải IP"), None, app=self,
+                fg="#CBA6F7", hover="#B78CF2", text_color="#11111B", height=32, font_size=12
+            )
+        else:
+            btn_vpn_scan = make_ctk_button(
+                tb_inner, _("🔍 Quét dải IP"), None, app=self,
+                fg="#8E44AD", hover="#9B59B6", text_color="#FFFFFF", height=32, font_size=12
+            )
         btn_vpn_scan.pack(side=tk.RIGHT, padx=(8, 0))
 
         lbl_ip_from = make_ctk_label(tb_inner, text="🌐 " + _("Từ IP:"), app=self, fg=self.text_white,
@@ -911,9 +933,11 @@ class NetworkMixin:
         progress_label.pack(pady=(0, 4))
 
         # Scrollable list frame bo góc
+        _lan_list_bd = "#00EEFF" if _is_neon else ("#45475A" if _is_mocha else self.divider_color)
+        _lan_focus_bd = "#FF3D94" if _is_neon else ("#89DCEB" if _is_mocha else self.btn_color)
         list_outer = make_ctk_card(
             dialog, app=self, fg_color=self.entry_bg, corner_radius=14,
-            border_width=2, border_color=self.divider_color
+            border_width=2 if _is_neon else 1, border_color=_lan_list_bd
         )
         list_outer.pack(side=tk.TOP, fill=tk.BOTH, expand=True, padx=18, pady=(0, 8))
 
@@ -924,8 +948,8 @@ class NetworkMixin:
         dialog._kb_selected = None
         dialog._default_kb_focus = canvas
 
-        canvas.bind("<FocusIn>", lambda e: list_outer.config(highlightbackground=self.btn_color) if e.widget is canvas else None)
-        canvas.bind("<FocusOut>", lambda e: list_outer.config(highlightbackground=self.divider_color) if e.widget is canvas else None)
+        canvas.bind("<FocusIn>", lambda e: list_outer.config(highlightbackground=_lan_focus_bd) if e.widget is canvas else None)
+        canvas.bind("<FocusOut>", lambda e: list_outer.config(highlightbackground=_lan_list_bd) if e.widget is canvas else None)
 
         canvas_win_id = canvas.create_window((0, 0), window=scroll_frame, anchor="nw")
         configure_suspended = [False]
@@ -1220,8 +1244,7 @@ class NetworkMixin:
             card_pw.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
             fmt_id = f"{hwid[:3]} {hwid[3:6]} {hwid[6:9]} {hwid[9:]}" if len(hwid) == 12 else hwid
-            make_ctk_label(card_pw, text=_("Máy: ") + str(peer_info['computer_name']), app=self,
-                           fg=self.text_white, font_size=15, bold=True).pack(pady=(14, 2))
+            make_ctk_dialog_header(card_pw, _("Máy: ") + str(peer_info['computer_name']), app=self, variant="sky", font_size=15, pady=(12, 2))
             make_ctk_label(card_pw, text=_("ID: ") + str(fmt_id) + _("  •  IP: ") + str(peer_info['local_ip']),
                            app=self, fg=self.text_gray, font_size=11).pack(pady=(0, 10))
 
@@ -1307,8 +1330,7 @@ class NetworkMixin:
             clean_h = ''.join(ch for ch in str(disp_id) if ch.isdigit())
             fmt_id = f"{clean_h[:3]} {clean_h[3:6]} {clean_h[6:9]} {clean_h[9:]}" if len(clean_h) == 12 else disp_id
 
-            make_ctk_label(card_pm, text=_("🔑 MẬT KHẨU & ĐỊA CHỈ MAC"), app=self, fg=self.btn_color,
-                           font_size=15, bold=True).pack(pady=(14, 3))
+            make_ctk_dialog_header(card_pm, _("🔑 MẬT KHẨU & ĐỊA CHỈ MAC"), app=self, variant="peach", font_size=14, pady=(12, 3))
 
             make_ctk_label(card_pm, text=f"💻 {comp_name}  •  ID: {fmt_id}", app=self, fg=self.text_gray,
                            font_size=11).pack(pady=(0, 10))
@@ -1807,21 +1829,30 @@ class NetworkMixin:
             _update_filter_btn_ui()
             refresh_list()
 
+        _tgl_on_bg = "#0A4F48" if _is_neon else ("#A6E3A1" if _is_mocha else "#27AE60")
+        _tgl_on_hover = "#0F6E65" if _is_neon else ("#8BD885" if _is_mocha else "#2ECC71")
+        _tgl_on_fg = "#39FF6A" if _is_neon else ("#11111B" if _is_mocha else "#FFFFFF")
+        _tgl_off_bg = "#28184A" if _is_neon else ("#3B3D52" if _is_mocha else "#5D6D7E")
+        _tgl_off_hover = "#3D2470" if _is_neon else ("#4E516B" if _is_mocha else "#7F8C8D")
+        _tgl_off_fg = "#A9A2C6" if _is_neon else ("#CDD6F4" if _is_mocha else "#FFFFFF")
+
         def _update_filter_btn_ui():
             try:
                 if filter_named_var.get():
                     btn_filter_named.config(
                         text=_("🏷 Hiện tên máy: BẬT"),
-                        bg="#27AE60",
-                        activebackground="#2ECC71"
+                        bg=_tgl_on_bg,
+                        activebackground=_tgl_on_hover,
+                        fg=_tgl_on_fg,
                     )
                     if filter_named_tip_box[0]:
                         filter_named_tip_box[0].update_text(_("Đang BẬT lọc: Chỉ hiện các máy có tên xác định (ẩn các IP chưa rõ tên).\nBấm để TẮT và hiển thị tất cả thiết bị."))
                 else:
                     btn_filter_named.config(
                         text=_("🏷 Hiện tên máy: TẮT"),
-                        bg="#5D6D7E",
-                        activebackground="#7F8C8D"
+                        bg=_tgl_off_bg,
+                        activebackground=_tgl_off_hover,
+                        fg=_tgl_off_fg,
                     )
                     if filter_named_tip_box[0]:
                         filter_named_tip_box[0].update_text(_("Đang TẮT lọc: Hiển thị tất cả thiết bị (bao gồm cả IP chưa rõ tên).\nBấm để BẬT và chỉ hiện các máy có tên xác định."))
@@ -1844,16 +1875,18 @@ class NetworkMixin:
                 if hide_offline_var.get():
                     btn_hide_offline.config(
                         text=_("Ẩn máy Offline: BẬT"),
-                        bg="#27AE60",
-                        activebackground="#2ECC71"
+                        bg=_tgl_on_bg,
+                        activebackground=_tgl_on_hover,
+                        fg=_tgl_on_fg,
                     )
                     if hide_offline_tip_box[0]:
                         hide_offline_tip_box[0].update_text(_("Đang BẬT ẩn máy Offline: Chỉ hiển thị các máy đang trực tuyến (Online).\nBấm để TẮT và hiển thị cả máy Offline."))
                 else:
                     btn_hide_offline.config(
                         text=_("Ẩn máy Offline: TẮT"),
-                        bg="#5D6D7E",
-                        activebackground="#7F8C8D"
+                        bg=_tgl_off_bg,
+                        activebackground=_tgl_off_hover,
+                        fg=_tgl_off_fg,
                     )
                     if hide_offline_tip_box[0]:
                         hide_offline_tip_box[0].update_text(_("Đang TẮT ẩn máy Offline: Hiển thị cả máy Online và Offline.\nBấm để BẬT và chỉ hiển thị các máy đang Online."))
@@ -3087,7 +3120,10 @@ class NetworkMixin:
 
         btn_refresh = make_ctk_button(
             btn_frame, _("🔄 Làm mới"), do_scan_once, app=self,
-            fg="#007ACC", hover="#005A9E", text_color="#FFFFFF", height=34, font_size=12
+            fg="#00D4FF" if _is_neon else ("#89DCEB" if _is_mocha else "#007ACC"),
+            hover="#42E8FF" if _is_neon else ("#68C5DA" if _is_mocha else "#005A9E"),
+            text_color="#051B1E" if (_is_neon or _is_mocha) else "#FFFFFF",
+            height=34, font_size=12
         )
         btn_refresh.pack(side=tk.LEFT)
         RowTooltip(btn_refresh, _("Dò tìm lại các máy trong mạng LAN & VPN và kiểm tra trạng thái Online/Offline"), bg="#FFFFFF", fg="#000000", border_color="#B0B7C3")

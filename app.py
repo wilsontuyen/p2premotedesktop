@@ -2143,7 +2143,7 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
 
 
     def open_set_zalo_phone_dialog(self):
-        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_entry, make_ctk_button, center_toplevel_96dpi
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_entry, make_ctk_button, make_ctk_dialog_header, center_toplevel_96dpi
         dialog = tk.Toplevel(self)
         dialog.withdraw()
         dialog.title(_("Cài Zalo / Điện thoại"))
@@ -2155,8 +2155,7 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
         card = make_ctk_card(dialog, app=self, corner_radius=14)
         card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
-        make_ctk_label(card, text=_("CÀI ĐẶT ZALO / ĐIỆN THOẠI"), app=self, fg=self.btn_color,
-                       font_size=15, bold=True).pack(pady=(14, 6))
+        make_ctk_dialog_header(card, _("CÀI ĐẶT ZALO / ĐIỆN THOẠI"), app=self, variant="sky", font_size=15, pady=(14, 6))
 
         desc_text = _("Nhập số điện thoại hoặc liên kết Zalo của bạn. Client điều khiển máy bạn có thể click Help -> Zalo để trực tiếp nhắn tin cho bạn.")
         make_ctk_label(card, text=desc_text, app=self, fg=self.text_gray, font_size=12, italic=True,
@@ -2203,7 +2202,7 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
 
 
     def show_server_settings_dialog(self):
-        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_entry, make_ctk_button, center_toplevel_96dpi
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_entry, make_ctk_button, make_ctk_dialog_header, center_toplevel_96dpi
         dialog = tk.Toplevel(self)
         dialog.withdraw()
         dialog.title(_("Cài đặt Máy chủ (Signaling Server)"))
@@ -2215,8 +2214,7 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
         card = make_ctk_card(dialog, app=self, corner_radius=14)
         card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
-        make_ctk_label(card, text=_("CẤU HÌNH MÁY CHỦ SIGNALING"), app=self, fg=self.btn_color,
-                       font_size=15, bold=True).pack(pady=(14, 6))
+        make_ctk_dialog_header(card, _("CẤU HÌNH MÁY CHỦ SIGNALING"), app=self, variant="mauve", font_size=15, pady=(14, 6))
 
         desc_text = _("Nhập danh sách tên miền hoặc IP máy chủ (Cách nhau bằng dấu phẩy để dự phòng)")
         make_ctk_label(card, text=desc_text, app=self, fg=self.text_gray, font_size=12, italic=True,
@@ -2342,7 +2340,7 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
 
 
     def open_set_fixed_password_dialog(self):
-        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_entry, make_ctk_button, make_ctk_checkbox, center_toplevel_96dpi
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_entry, make_ctk_button, make_ctk_checkbox, make_ctk_dialog_header, center_toplevel_96dpi
         dialog = tk.Toplevel(self)
         dialog.withdraw()
         dialog.title(_("Mật khẩu cố định"))
@@ -2354,8 +2352,7 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
         card = make_ctk_card(dialog, app=self, corner_radius=14)
         card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
-        make_ctk_label(card, text=_("CÀI ĐẶT MẬT KHẨU CỐ ĐỊNH"), app=self, fg=self.btn_color,
-                       font_size=15, bold=True).pack(pady=(14, 6))
+        make_ctk_dialog_header(card, _("CÀI ĐẶT MẬT KHẨU CỐ ĐỊNH"), app=self, variant="peach", font_size=15, pady=(14, 6))
 
         desc_text = _("Đặt mật khẩu cố định giúp đối tác kết nối vào máy của bạn mà không cần hỏi mật khẩu ngẫu nhiên. (Để trống để tắt tính năng này)")
         make_ctk_label(card, text=desc_text, app=self, fg=self.text_gray, font_size=12, italic=True,
@@ -2569,7 +2566,7 @@ Comment=Remote Desktop P2P AutoStart
             phone_val = self.active_viewers[0]["zalo_phone"]
             comp_name = self.active_viewers[0]["computer_name"]
         elif len(self.active_viewers) > 1:
-            from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, center_toplevel_96dpi
+            from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, make_ctk_dialog_header, center_toplevel_96dpi
             dialog = tk.Toplevel(self)
             dialog.withdraw()
             dialog.title(_("Liên hệ Zalo"))
@@ -2581,8 +2578,7 @@ Comment=Remote Desktop P2P AutoStart
             card = make_ctk_card(dialog, app=self, corner_radius=14)
             card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
-            make_ctk_label(card, text=_("CHỌN ĐỐI TÁC ĐỂ LIÊN HỆ ZALO"), app=self, fg=self.btn_color,
-                           font_size=14, bold=True).pack(pady=(12, 10), padx=14)
+            make_ctk_dialog_header(card, _("CHỌN ĐỐI TÁC ĐỂ LIÊN HỆ ZALO"), app=self, variant="sky", font_size=14, pady=(12, 10), padx=14)
 
             zalo_btns = []
             for v in self.active_viewers:
@@ -2625,7 +2621,7 @@ Comment=Remote Desktop P2P AutoStart
 
 
     def show_zalo_error_popup(self, comp_name=""):
-        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, center_toplevel_96dpi
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, make_ctk_dialog_header, center_toplevel_96dpi
         dialog = tk.Toplevel(self)
         dialog.withdraw()
         dialog.title(_("Liên hệ Zalo"))
@@ -2641,7 +2637,7 @@ Comment=Remote Desktop P2P AutoStart
         if comp_name:
             title_text = _("ZALO:") + f" {comp_name.upper()}"
 
-        make_ctk_label(card, text=title_text, app=self, fg=self.btn_color, font_size=14, bold=True).pack(pady=(14, 8))
+        make_ctk_dialog_header(card, title_text, app=self, variant="sky", font_size=14, pady=(14, 8))
 
         val_box = make_ctk_card(card, app=self, fg_color=self.entry_bg, corner_radius=10, height=40)
         val_box.pack(fill=tk.X, padx=24, pady=(0, 14))
@@ -2675,7 +2671,7 @@ Comment=Remote Desktop P2P AutoStart
             phone_val = self.active_viewers[0]["zalo_phone"]
             comp_name = self.active_viewers[0]["computer_name"]
         elif len(self.active_viewers) > 1:
-            from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, center_toplevel_96dpi
+            from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, make_ctk_dialog_header, center_toplevel_96dpi
             dialog = tk.Toplevel(self)
             dialog.withdraw()
             dialog.title(_("Chọn đối tác"))
@@ -2687,8 +2683,7 @@ Comment=Remote Desktop P2P AutoStart
             card = make_ctk_card(dialog, app=self, corner_radius=14)
             card.pack(fill=tk.BOTH, expand=True, padx=12, pady=12)
 
-            make_ctk_label(card, text=_("CHỌN ĐỐI TÁC XEM ĐIỆN THOẠI"), app=self, fg=self.btn_color,
-                           font_size=14, bold=True).pack(pady=(12, 10), padx=14)
+            make_ctk_dialog_header(card, _("CHỌN ĐỐI TÁC XEM ĐIỆN THOẠI"), app=self, variant="peach", font_size=14, pady=(12, 10), padx=14)
 
             phone_btns = []
             for v in self.active_viewers:
@@ -2725,7 +2720,7 @@ Comment=Remote Desktop P2P AutoStart
 
 
     def show_phone_number_popup(self, phone_val, comp_name=""):
-        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, center_toplevel_96dpi
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, make_ctk_dialog_header, center_toplevel_96dpi
         dialog = tk.Toplevel(self)
         dialog.withdraw()
         dialog.title(_("Điện thoại liên hệ"))
@@ -2741,7 +2736,7 @@ Comment=Remote Desktop P2P AutoStart
         if comp_name:
             title_text = _("ĐIỆN THOẠI:") + f" {comp_name.upper()}"
 
-        make_ctk_label(card, text=title_text, app=self, fg=self.btn_color, font_size=14, bold=True).pack(pady=(14, 8))
+        make_ctk_dialog_header(card, title_text, app=self, variant="peach", font_size=14, pady=(14, 8))
 
         display_text = phone_val if phone_val else _("Chưa có liên lạc")
         val_box = make_ctk_card(card, app=self, fg_color=self.entry_bg, corner_radius=10, height=40)
@@ -2773,7 +2768,8 @@ Comment=Remote Desktop P2P AutoStart
     def show_disclaimer_dialog(self, require_accept=False):
         from core.disclaimer import load_disclaimer_text
         from tkinter import ttk
-        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, make_ctk_dialog_header
+        from gui.themes import apply_ttk_theme_styles
         body = load_disclaimer_text(self.current_lang.get() if hasattr(self, "current_lang") else "vi")
         if not body:
             body = load_disclaimer_text("vi")
@@ -2784,6 +2780,7 @@ Comment=Remote Desktop P2P AutoStart
         dlg.configure(bg=self.bg_color)
         dlg.transient(self)
         dlg.resizable(True, True)
+        apply_ttk_theme_styles(dlg)
         set_dialog_app_icon(dlg)
         try:
             dlg.grab_set()
@@ -2796,14 +2793,15 @@ Comment=Remote Desktop P2P AutoStart
         outer = make_ctk_card(dlg, app=self, corner_radius=16)
         outer.pack(fill=tk.BOTH, expand=True, padx=14, pady=14)
 
-        make_ctk_label(
+        make_ctk_dialog_header(
             outer,
-            text=_("Tuyên bố miễn trừ trách nhiệm"),
+            _("Tuyên bố miễn trừ trách nhiệm"),
             app=self,
-            fg=self.btn_color,
-            font_size=17,
-            bold=True,
-        ).pack(pady=(14, 8), padx=16)
+            variant="mauve",
+            font_size=16,
+            pady=(14, 8),
+            padx=16,
+        )
 
         btns = make_ctk_card(outer, app=self, fg_color="transparent", corner_radius=0)
         btns.pack(side=tk.BOTTOM, pady=(4, 14))
@@ -2924,7 +2922,7 @@ Comment=Remote Desktop P2P AutoStart
             self.wait_window(dlg)
 
     def show_about_dialog(self):
-        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, center_toplevel_96dpi
+        from gui.ctk_ui import make_ctk_card, make_ctk_label, make_ctk_button, make_ctk_dialog_header, center_toplevel_96dpi
         about = tk.Toplevel(self)
         about.withdraw()
         about.title(_("About"))
@@ -2941,8 +2939,8 @@ Comment=Remote Desktop P2P AutoStart
             if getattr(self, "is_quicksupport", False)
             else ("Easy Remote Desktop Host" if getattr(self, "is_host_only", False) else "Easy Remote Desktop")
         )
-        make_ctk_label(card, text=about_title_str, app=self, fg=self.text_white, font_size=19, bold=True).pack(pady=(16, 2))
-        make_ctk_label(card, text=_("AI Pro Version"), app=self, fg=self.btn_color, font_size=13, bold=True).pack(pady=(0, 8))
+        make_ctk_dialog_header(card, about_title_str, app=self, variant="mauve", font_size=17, pady=(16, 2))
+        make_ctk_label(card, text=_("AI Pro Version"), app=self, fg=self.btn_color, font_size=13, bold=True).pack(pady=(4, 8))
         make_ctk_label(card, text=_("Liên hệ: Mr. Tuyến - 0941 261 771"), app=self, fg=self.text_gray, font_size=13).pack(pady=(0, 12))
 
         disc_btn = make_ctk_button(
