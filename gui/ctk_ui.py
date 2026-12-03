@@ -5,6 +5,7 @@ hệ thống theme/palette, menu, tray icon, DPI geometry và các luồng nền
 Nếu môi trường thiếu customtkinter (hoặc đặt ERD_LEGACY_UI=1), tự động rơi về giao diện Tkinter gốc.
 """
 import os
+import re
 import sys
 import tkinter as tk
 
@@ -27,6 +28,22 @@ except Exception:
 _DPI_DEACTIVATED = False
 _LINUX_SHAPES_VERIFIED = False
 _ICON_CACHE = {}
+_LINUX_BUTTON_EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0E\uFE0F\u200D\u20E3]")
+_LINUX_BUTTON_SYMBOLS = str.maketrans({
+    "🔄": "↻", "📋": "▣", "📁": "≡", "📡": "⌂", "➕": "+", "❌": "x",
+})
+
+
+def _safe_linux_button_text(text):
+    """Avoid Tk/Xft colour-emoji font fallback, including when icon loading fails.
+
+    This must run before the native Tk call: a font renderer segfault cannot be
+    recovered by catching a Python exception. Keep translated caption text.
+    """
+    if not sys.platform.startswith("linux") or not isinstance(text, str):
+        return text
+    safe = _LINUX_BUTTON_EMOJI.sub("", text.translate(_LINUX_BUTTON_SYMBOLS))
+    return safe.strip() if safe != text else text
 
 
 def _hex_to_rgb_tuple(color, fallback=(0, 173, 181)):
@@ -86,7 +103,7 @@ class GradientPillButton(tk.Canvas):
             cursor="hand2",
             takefocus=1,
         )
-        self._text = text
+        self._text = _safe_linux_button_text(text)
         self._kb_cmd = command
         self._stops = tuple(stops)
         self._text_color = text_color
@@ -150,7 +167,7 @@ class GradientPillButton(tk.Canvas):
             self._state = str(kw.pop("state"))
             need_draw = True
         if "text" in kw:
-            self._text = kw.pop("text")
+            self._text = _safe_linux_button_text(kw.pop("text"))
             need_draw = True
         if "command" in kw:
             self._kb_cmd = kw.pop("command")
@@ -355,11 +372,12 @@ def _get_ctk_vector_icon(kind, hex_color="#FFFFFF", size=16):
 
 def _extract_linux_button_icon(text, text_color="#FFFFFF"):
     """Trên Linux: tách ký tự emoji/ký hiệu đầu nút và đổi sang CTkImage vector sắc nét."""
+    fallback_text = _safe_linux_button_text(text)
     if sys.platform == "win32" or not text or not isinstance(text, str):
-        return text, None
+        return fallback_text, None
     s = text.strip()
     if not s:
-        return text, None
+        return fallback_text, None
     solo_map = {
         "📋": ("copy", 16), "❐": ("copy", 16), "▣": ("copy", 16),
         "🔄": ("refresh", 16), "↻": ("refresh", 16),
@@ -375,7 +393,7 @@ def _extract_linux_button_icon(text, text_color="#FFFFFF"):
     first = s[0]
     rest = s[1:].lstrip()
     if not rest:
-        return text, None
+        return fallback_text, None
 
     kind = None
     if first in ("📋", "❐", "▣"):
@@ -395,8 +413,8 @@ def _extract_linux_button_icon(text, text_color="#FFFFFF"):
     if kind:
         ic = _get_ctk_vector_icon(kind, text_color, 16)
         if ic is not None:
-            return " " + rest, ic
-    return text, None
+            return " " + _safe_linux_button_text(rest).lstrip(), ic
+    return fallback_text, None
 
 
 def _is_light(color):
@@ -564,6 +582,8 @@ if CTK_AVAILABLE:
             if "text_color_disabled" not in kw:
                 kw["text_color_disabled"] = "#9CA3AF"
             orig_text = kw.get("text", "")
+            if "text" in kw:
+                kw["text"] = _safe_linux_button_text(orig_text)
             had_auto_ic = False
             if "image" not in kw and "text" in kw:
                 new_txt, auto_ic = _extract_linux_button_icon(orig_text, kw.get("text_color", "#FFFFFF"))
@@ -579,7 +599,7 @@ if CTK_AVAILABLE:
                 if had_auto_ic:
                     kw.pop("image", None)
                     kw.pop("compound", None)
-                    kw["text"] = orig_text
+                    kw["text"] = _safe_linux_button_text(orig_text)
                     super().__init__(master, **kw)
                 else:
                     raise
@@ -624,6 +644,8 @@ if CTK_AVAILABLE:
 
         def configure(self, require_redraw=False, **kw):
             self._map_legacy_kw(kw, is_init=False)
+            if "text" in kw:
+                kw["text"] = _safe_linux_button_text(kw["text"])
             if "command" in kw:
                 self._kb_cmd = kw["command"]
             cursor_val = kw.pop("cursor", None)
@@ -919,7 +941,7 @@ def make_ctk_button(parent, text, command=None, app=None, fg=None, hover=None, t
         text_color = "#FFFFFF" if not _is_light(accent) else "#11111B"
     if not CTK_AVAILABLE:
         return tk.Button(
-            parent, text=text, command=command,
+            parent, text=_safe_linux_button_text(text), command=command,
             font=fnt,
             fg=text_color, bg=accent, activebackground=accent_h, activeforeground=text_color,
             relief=tk.FLAT, bd=0, padx=12, pady=5, cursor="hand2",
