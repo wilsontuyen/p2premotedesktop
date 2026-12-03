@@ -1333,7 +1333,8 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
         paste_all_btn.pack(side=tk.TOP, padx=18, fill=tk.X, pady=(4, 0))
 
     btn_container = CFrame(right, fg_color="transparent", corner_radius=0)
-    btn_container.pack(side=tk.TOP, fill=tk.X, padx=18, pady=(8, 0))
+    btn_container.pack(side=tk.TOP, fill=tk.X, padx=18,
+                       pady=(4, 4) if sys.platform.startswith("linux") else (8, 0))
     if is_neon:
         self.connect_btn = GradientPillButton(
             btn_container, text=_("KẾT NỐI (CONNECT)"), command=self.click_connect,
