@@ -54,6 +54,7 @@ from utils.clipboard_api import (
 )
 
 from clipboardtext import ClipboardTextMixin
+from os_utils.windows_ui import get_file_icon_base64
 from filecopyclient import (
     FileCopyClientMixin,
     HEADLESS_TRANSFER_DIR,
@@ -2145,11 +2146,18 @@ class ClipboardSyncManager(ClipboardTextMixin, FileCopyClientMixin, FileCopyHost
                                 mt = os.path.getmtime(f)
                             except Exception:
                                 pass
+                            icon_b64 = None
+                            try:
+                                if os.path.isfile(f):
+                                    icon_b64 = get_file_icon_base64(f)
+                            except Exception:
+                                pass
                             metadata.append({
                                 "name": os.path.basename(f),
                                 "path": f,
                                 "size": sz,
-                                "mtime": mt
+                                "mtime": mt,
+                                "icon_base64": icon_b64,
                             })
                         elif os.path.isdir(f):
                             parent_dir = os.path.dirname(f)
@@ -2163,11 +2171,18 @@ class ClipboardSyncManager(ClipboardTextMixin, FileCopyClientMixin, FileCopyHost
                                         mt = os.path.getmtime(full_path)
                                     except Exception:
                                         pass
+                                    d_icon_b64 = None
+                                    try:
+                                        if os.path.isfile(full_path):
+                                            d_icon_b64 = get_file_icon_base64(full_path)
+                                    except Exception:
+                                        pass
                                     metadata.append({
                                         "name": rel_path,
                                         "path": full_path,
                                         "size": sz,
-                                        "mtime": mt
+                                        "mtime": mt,
+                                        "icon_base64": d_icon_b64,
                                     })
                     except Exception as e_scan:
                         log_debug(f"[_process_clipboard_change] Lỗi scan path {f}: {e_scan}")

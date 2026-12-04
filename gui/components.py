@@ -890,9 +890,37 @@ class ClassicCopyDialog(tk.Toplevel):
                 parent_folder_name = parent_dir
             return f"{parent_folder_name} ({parent_dir})"
             
-        src_icon_img = get_file_icon_as_image(filename)
-        dest_icon_img = get_file_icon_as_image(dest_info.get("path", filename))
-        
+        # src là file đang copy từ client — nó chưa tồn tại trên host lúc hiện dialog,
+        # nên SHGetFileInfo không lấy được icon thực tế, chỉ trả về icon generic Windows.
+        # Ưu tiên icon_base64 gửi kèm từ client (nếu có), rồi fallback sang icon app.
+        def _b64_to_image(b64_str):
+            import base64
+            import io
+            from PIL import Image
+            try:
+                raw = base64.b64decode(b64_str)
+                return Image.open(io.BytesIO(raw))
+            except Exception:
+                return None
+
+        src_icon_img = None
+        src_b64 = source_info.get("icon_base64") if isinstance(source_info, dict) else None
+        if src_b64:
+            src_icon_img = _b64_to_image(src_b64)
+        if not src_icon_img:
+            src_icon_img = get_file_icon_as_image(filename) if os.path.exists(filename) else None
+        if not src_icon_img:
+            app_ico = os.path.join(app_dir, "app_icon.ico")
+            if os.path.exists(app_ico):
+                src_icon_img = get_file_icon_as_image(app_ico)
+
+        dest_icon_img = None
+        dest_b64 = dest_info.get("icon_base64") if isinstance(dest_info, dict) else None
+        if dest_b64:
+            dest_icon_img = _b64_to_image(dest_b64)
+        if not dest_icon_img:
+            dest_icon_img = get_file_icon_as_image(dest_info.get("path", filename))
+
         self.src_icon = ImageTk.PhotoImage(src_icon_img) if src_icon_img else None
         self.dest_icon = ImageTk.PhotoImage(dest_icon_img) if dest_icon_img else None
         

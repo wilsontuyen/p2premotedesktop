@@ -4770,6 +4770,7 @@ def run_clipboard_agent_mode():
                                 "size": f.get("size", 0) if "/" not in filename.replace("\\", "/") else 0,
                                 "mtime": f.get("mtime", 0),
                                 "path": f.get("path") or filename,
+                                "icon_base64": f.get("icon_base64"),
                             }
                             # Folder paste: cộng size các file trong cùng top.
                             if os.path.isdir(dest_path) or "/" in filename.replace("\\", "/"):
