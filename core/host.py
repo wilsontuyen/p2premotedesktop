@@ -2660,6 +2660,34 @@ def grab_dxcam_virtual_bgr(cams, canvas=None, monitor_mode="both"):
     return canvas, w, h, (left0, top0), any_ok
 
 
+def grab_dxcam_region(cams, x, y, w, h, monitor_mode="both"):
+    """Capture a specific region using dxcam. Returns BGR frame or None."""
+    try:
+        for cam in cams:
+            try:
+                # dxcam grab returns full frame, we crop to region
+                tile = cam.grab()
+                if tile is None or getattr(tile, "size", 0) == 0:
+                    continue
+                if tile.ndim == 2:
+                    tile = cv2.cvtColor(tile, cv2.COLOR_GRAY2BGR)
+                elif tile.shape[2] == 4:
+                    tile = cv2.cvtColor(tile, cv2.COLOR_BGRA2BGR)
+                # Crop to region
+                th, tw = tile.shape[:2]
+                x1 = max(0, min(x, tw - 1))
+                y1 = max(0, min(y, th - 1))
+                x2 = max(x1 + 1, min(x + w, tw))
+                y2 = max(y1 + 1, min(y + h, th))
+                if x2 > x1 and y2 > y1:
+                    return tile[y1:y2, x1:x2]
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return None
+
+
 def grab_virtual_desktop_bgr(sct, canvas=None, monitor_mode="both"):
     """Bắt từng màn rồi ghép. Không BitBlt cả monitors[0] (thường đen trên máy nhiều GPU)."""
     left0, top0, w, h = _virtual_screen_rect()
@@ -3887,11 +3915,31 @@ class HostMixin:
                                         frame_bgr, cap_w, cap_h, origin = grab_gdi_monitor_bgr(mon_mode)
                                         self._capture_origin = origin
                                         grabbed = bool(frame_bgr is not None and getattr(frame_bgr, "size", 0))
+                                        # Chỉ retry nếu frame THỰC SỰ rỗng (uniform white/black), KHÔNG retry khi có UI overlay (menu, dialog)
                                         if grabbed and (_frame_is_nearly_white(frame_bgr) or _frame_is_nearly_black(frame_bgr)):
-                                            attach_disconnected_session_to_console()
-                                            frame_bgr, cap_w, cap_h, origin = grab_gdi_monitor_bgr(mon_mode)
-                                            self._capture_origin = origin
-                                            grabbed = bool(frame_bgr is not None and getattr(frame_bgr, "size", 0))
+                                            # Kiểm tra thêm: frame có nội dung thực sự không (edge density, color variance)
+                                            try:
+                                                gray = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
+                                                # Tính variance - frame uniform sẽ có variance gần 0
+                                                var = float(np.var(gray))
+                                                # Tính edge density - UI có menu/dialog sẽ có nhiều edge
+                                                grad_x = cv2.Sobel(gray, cv2.CV_16S, 1, 0, ksize=3)
+                                                grad_y = cv2.Sobel(gray, cv2.CV_16S, 0, 1, ksize=3)
+                                                mag = cv2.magnitude(grad_x.astype(np.float32), grad_y.astype(np.float32))
+                                                _, edge_mask = cv2.threshold(mag, 15, 255, cv2.THRESH_BINARY)
+                                                edge_ratio = cv2.countNonZero(edge_mask.astype(np.uint8)) / (gray.shape[0] * gray.shape[1])
+                                                # Nếu variance > 100 HOẶC edge_ratio > 1% → có nội dung thật, KHÔNG retry
+                                                if var > 100.0 or edge_ratio > 0.01:
+                                                    print(f"[Host] Skip retry: frame has content (var={var:.1f}, edge={edge_ratio:.3%})")
+                                                else:
+                                                    # Thực sự frame rỗng → retry
+                                                    attach_disconnected_session_to_console()
+                                                    frame_bgr, cap_w, cap_h, origin = grab_gdi_monitor_bgr(mon_mode)
+                                                    self._capture_origin = origin
+                                                    grabbed = bool(frame_bgr is not None and getattr(frame_bgr, "size", 0))
+                                            except Exception:
+                                                # Nếu check lỗi → không retry (giữ frame hiện tại)
+                                                pass
                                     except Exception as ge:
                                         grabbed = False
                                 if on_winlogon and grabbed:
@@ -3933,10 +3981,28 @@ class HostMixin:
                                     if grabbed:
                                         break
                                     time.sleep(0.01)
+                                # Chỉ reject frame nếu THỰC SỰ rỗng, không phải có UI overlay (menu, dialog)
                                 if grabbed and client_state.get("_got_frame") and _frame_is_nearly_black(frame_bgr):
-                                    grabbed = False
+                                    # Kiểm tra content variance
+                                    try:
+                                        gray = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
+                                        var = float(np.var(gray))
+                                        if var > 100.0:
+                                            print(f"[Host DXCam] Skip black reject: frame has content (var={var:.1f})")
+                                        else:
+                                            grabbed = False
+                                    except Exception:
+                                        pass
                                 elif grabbed and on_uac and _frame_is_nearly_white(frame_bgr):
-                                    grabbed = False
+                                    try:
+                                        gray = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
+                                        var = float(np.var(gray))
+                                        if var > 100.0:
+                                            print(f"[Host DXCam] Skip white reject: frame has content (var={var:.1f})")
+                                        else:
+                                            grabbed = False
+                                    except Exception:
+                                        pass
                                 if grabbed:
                                     client_state["_dxcam_fail_streak"] = 0
                                 elif mon_mode == "both":
@@ -3972,12 +4038,23 @@ class HostMixin:
                                             if mon_mode == "both":
                                                 client_state["_stitch_canvas"] = frame_bgr
                                             self._capture_origin = origin
-                                            fb_ok = bool(
-                                                frame_bgr is not None 
-                                                and getattr(frame_bgr, "size", 0)
-                                                and not _frame_is_nearly_white(frame_bgr)
-                                                and not (client_state.get("_got_frame") and _frame_is_nearly_black(frame_bgr))
-                                            )
+                                            # MSS: Chỉ reject nếu frame THỰC SỰ rỗng (uniform), không reject UI overlay
+                                            frame_ok = frame_bgr is not None and getattr(frame_bgr, "size", 0)
+                                            if frame_ok:
+                                                try:
+                                                    gray = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
+                                                    var = float(np.var(gray))
+                                                    # Nếu variance > 100 → có nội dung thật, accept frame
+                                                    if var > 100.0:
+                                                        fb_ok = True
+                                                    else:
+                                                        # Frame gần uniform → check white/black
+                                                        fb_ok = not (_frame_is_nearly_white(frame_bgr) or
+                                                                     (client_state.get("_got_frame") and _frame_is_nearly_black(frame_bgr)))
+                                                except Exception:
+                                                    fb_ok = True  # Lỗi check → accept
+                                            else:
+                                                fb_ok = False
                                             if fb_ok:
                                                 grabbed = True
                                         except Exception:
@@ -3988,11 +4065,20 @@ class HostMixin:
                                             frame_bgr, cap_w, cap_h, origin = grab_gdi_monitor_bgr(mon_mode)
                                             self._capture_origin = origin
                                             grabbed = bool(frame_bgr is not None and getattr(frame_bgr, "size", 0))
+                                            # GDI: Chỉ reject nếu frame THỰC SỰ rỗng
                                             if grabbed and (_frame_is_nearly_white(frame_bgr) or _frame_is_nearly_black(frame_bgr)):
-                                                attach_disconnected_session_to_console()
-                                                frame_bgr, cap_w, cap_h, origin = grab_gdi_monitor_bgr(mon_mode)
-                                                self._capture_origin = origin
-                                                grabbed = bool(frame_bgr is not None and getattr(frame_bgr, "size", 0))
+                                                try:
+                                                    gray = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
+                                                    var = float(np.var(gray))
+                                                    if var > 100.0:
+                                                        print(f"[Host GDI] Skip reject: frame has content (var={var:.1f})")
+                                                    else:
+                                                        attach_disconnected_session_to_console()
+                                                        frame_bgr, cap_w, cap_h, origin = grab_gdi_monitor_bgr(mon_mode)
+                                                        self._capture_origin = origin
+                                                        grabbed = bool(frame_bgr is not None and getattr(frame_bgr, "size", 0))
+                                                except Exception:
+                                                    pass
                                         except Exception as e:
                                             print(f"[Host] GDI grab fallback failed: {e}")
 
@@ -4266,25 +4352,88 @@ class HostMixin:
                                     except Exception:
                                         pass
 
+                            # ===== DIRTY REGION CAPTURE OPTIMIZATION =====
+                            # Try to capture only the dirty region from screen (avoid full frame capture)
+                            dirty_capture_attempted = False
+                            dirty_capture_succeeded = False
+                            dirty_region = client_state.get("_last_dirty_bbox")
+
+                            # If we have a small dirty region from previous frame, try capturing just that region
+                            if dirty_region and not force_update and not on_winlogon and not on_uac:
+                                dx, dy, dw, dh = dirty_region
+                                # Only use dirty capture if region is small (<30% of frame) and not too tiny
+                                frame_area = cap_w * cap_h
+                                dirty_area = dw * dh
+                                if 100 < dirty_area < frame_area * 0.3:
+                                    try:
+                                        # Capture only the dirty region from screen
+                                        if dx_cams:
+                                            # dxcam region capture
+                                            region_frame = grab_dxcam_region(dx_cams, dx, dy, dw, dh, mon_mode)
+                                        elif sct is not None:
+                                            # mss region capture
+                                            region_mon = {"left": dx, "top": dy, "width": dw, "height": dh}
+                                            raw = sct.grab(region_mon)
+                                            region_frame = np.array(raw, dtype=np.uint8)
+                                            if region_frame.ndim == 2:
+                                                region_frame = cv2.cvtColor(region_frame, cv2.COLOR_GRAY2BGR)
+                                            elif region_frame.shape[2] == 4:
+                                                region_frame = cv2.cvtColor(region_frame, cv2.COLOR_BGRA2BGR)
+                                        else:
+                                            region_frame = None
+
+                                        if region_frame is not None and region_frame.size > 0:
+                                            dirty_capture_attempted = True
+                                            # Compare with previous frame's dirty region
+                                            if "prev_dirty_region" in client_state:
+                                                prev_dirty = client_state["prev_dirty_region"]
+                                                if prev_dirty.shape == region_frame.shape:
+                                                    diff = cv2.absdiff(region_frame, prev_dirty)
+                                                    gray = cv2.cvtColor(diff, cv2.COLOR_BGR2GRAY)
+                                                    _, thresh = cv2.threshold(gray, 5, 255, cv2.THRESH_BINARY)
+                                                    changed_pixels = cv2.countNonZero(thresh)
+                                                    # If less than 2% pixels changed, consider it static
+                                                    if changed_pixels < (dw * dh * 0.02):
+                                                        static_frame = True
+                                                        dirty_capture_succeeded = True
+                                                        # Update stored dirty region
+                                                        client_state["prev_dirty_region"] = region_frame.copy()
+                                                        # Still need full frame for prev_sent_img comparison
+                                                        # But we can skip full capture this round
+                                                    else:
+                                                        # Region changed - use it as the frame to encode
+                                                        frame_bgr = region_frame
+                                                        cap_w, cap_h = dw, dh
+                                                        origin = (dx, dy)
+                                                        self._capture_origin = origin
+                                                        dirty_capture_succeeded = True
+                                                        client_state["prev_dirty_region"] = region_frame.copy()
+                                            else:
+                                                # First time - store and continue with full frame
+                                                client_state["prev_dirty_region"] = region_frame.copy()
+                                    except Exception:
+                                        dirty_capture_attempted = False
+
+                            # Full frame diff detection (original logic, runs if dirty capture didn't succeed)
                             static_frame = False
                             diff_bbox = None
-                            try:
-                                if "prev_sent_img" in client_state and not force_update:
-                                    prev_img = client_state["prev_sent_img"]
-                                    if prev_img.shape == frame_bgr.shape:
-                                        diff = cv2.absdiff(frame_bgr, prev_img)
-                                        gray = cv2.cvtColor(diff, cv2.COLOR_BGR2GRAY)
-                                        _, thresh = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY)
-                                        x, y, w_box, h_box = cv2.boundingRect(thresh)
-                                        if w_box == 0 or h_box == 0:
-                                            static_frame = True
-                                        else:
-                                            diff_bbox = (x, y, x + w_box, y + h_box)
-                            except: pass
-                            
-                            if not static_frame:
-                                client_state["prev_sent_img"] = frame_bgr.copy()
-                            
+                            if not dirty_capture_succeeded:
+                                try:
+                                    if "prev_sent_img" in client_state and not force_update:
+                                        prev_img = client_state["prev_sent_img"]
+                                        if prev_img.shape == frame_bgr.shape:
+                                            diff = cv2.absdiff(frame_bgr, prev_img)
+                                            gray = cv2.cvtColor(diff, cv2.COLOR_BGR2GRAY)
+                                            _, thresh = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY)
+                                            x, y, w_box, h_box = cv2.boundingRect(thresh)
+                                            if w_box == 0 or h_box == 0:
+                                                static_frame = True
+                                            else:
+                                                diff_bbox = (x, y, x + w_box, y + h_box)
+                                                # Store for next frame's dirty capture
+                                                client_state["_last_dirty_bbox"] = (x, y, w_box, h_box)
+                                except: pass
+
                             if static_frame:
                                 current_q = client_state.get("dyn_quality", 40)
                                 current_s = client_state.get("dyn_scale", 0.6)
@@ -4310,26 +4459,107 @@ class HostMixin:
                                 box_w = diff_bbox[2] - diff_bbox[0]
                                 box_h = diff_bbox[3] - diff_bbox[1]
                                 frame_h_cur, frame_w_cur = frame_bgr.shape[:2]
-                                if box_w * box_h < (frame_w_cur * frame_h_cur) * 0.7:
+                                dirty_area = box_w * box_h
+                                frame_area = frame_w_cur * frame_h_cur
+
+                                # BINARY DELTA ENCODING: For tiny changes (< 0.5% frame or < 800 pixels)
+                                # Send raw XOR diff instead of JPEG - avoids JPEG overhead for cursor blinks, etc.
+                                use_binary_delta = (dirty_area < frame_area * 0.005) and (dirty_area < 800) and (dirty_area > 16)
+
+                                if use_binary_delta:
+                                    # Extract changed region from current and previous frame
+                                    curr_region = frame_bgr[diff_bbox[1]:diff_bbox[3], diff_bbox[0]:diff_bbox[2]]
+                                    if "prev_sent_img" in client_state:
+                                        prev_img = client_state["prev_sent_img"]
+                                        prev_region = prev_img[diff_bbox[1]:diff_bbox[3], diff_bbox[0]:diff_bbox[2]]
+                                        if prev_region.shape == curr_region.shape:
+                                            # XOR diff (changed pixels only)
+                                            xor_diff = cv2.bitwise_xor(curr_region, prev_region)
+                                            gray = cv2.cvtColor(xor_diff, cv2.COLOR_BGR2GRAY)
+                                            _, mask = cv2.threshold(gray, 1, 255, cv2.THRESH_BINARY)
+                                            changed_count = cv2.countNonZero(mask)
+
+                                            if changed_count > 0 and changed_count < dirty_area * 0.5:
+                                                # Encode as: bbox + mask(RLE) + pixel values
+                                                # RLE encode mask
+                                                mask_flat = mask.flatten()
+                                                rle_data = []
+                                                count = 1
+                                                for i in range(1, len(mask_flat)):
+                                                    if mask_flat[i] == mask_flat[i-1] and count < 255:
+                                                        count += 1
+                                                    else:
+                                                        rle_data.extend([count, mask_flat[i-1]])
+                                                        count = 1
+                                                rle_data.extend([count, mask_flat[-1]])
+
+                                                # Get changed pixel values (only where mask > 0)
+                                                changed_pixels = curr_region[mask > 0]
+
+                                                # Build binary delta packet
+                                                import struct
+                                                delta_header = struct.pack('>IIII',
+                                                    diff_bbox[0], diff_bbox[1], box_w, box_h)
+                                                delta_data = delta_header + bytes(rle_data) + changed_pixels.tobytes()
+
+                                                # Send as binary_delta type
+                                                delta_meta = {"type": "binary_delta", "bbox": diff_bbox, "fw": int(frame_w_cur), "fh": int(frame_h_cur)}
+                                                if not send_msg(conn, json.dumps(delta_meta).encode('utf-8'), password):
+                                                    client_state["running"] = False
+                                                    break
+                                                if not send_msg(conn, delta_data, password):
+                                                    client_state["running"] = False
+                                                    break
+
+                                                # Update prev_sent_img with the changed region
+                                                client_state["prev_sent_img"] = frame_bgr.copy()
+                                                continue  # Skip JPEG encoding
+
+                                # Normal partial frame (JPEG)
+                                if dirty_area < frame_area * 0.7:
                                     frame_bgr = frame_bgr[diff_bbox[1]:diff_bbox[3], diff_bbox[0]:diff_bbox[2]]
                                     partial_meta = {"type": "partial_frame", "bbox": diff_bbox, "fw": int(frame_w_cur), "fh": int(frame_h_cur)}
                                     if not send_msg(conn, json.dumps(partial_meta).encode('utf-8'), password):
                                         client_state["running"] = False
                                         break
-                            
+
                             encode_param = [int(cv2.IMWRITE_JPEG_QUALITY), int(quality)]
                             # Luôn bật JPEG_OPTIMIZE (Huffman table tối ưu) - giảm 5-10% size, 0 overhead CPU
                             if hasattr(cv2, "IMWRITE_JPEG_OPTIMIZE"):
                                 encode_param.extend([int(cv2.IMWRITE_JPEG_OPTIMIZE), 1])
 
-                            # Chroma subsampling: 4:2:0 cho máy yếu/legacy, 4:4:4 chỉ khi quality cao VÀ máy mạnh
-                            use_420 = _legacy_host or q_mode == "speed" or net_class == "low"
+                            # ===== ADAPTIVE CHROMA: Detect text/UI regions for selective 4:4:4 =====
+                            # Base decision: legacy/speed/low-net -> 4:2:0
+                            base_use_420 = _legacy_host or q_mode == "speed" or net_class == "low"
+
+                            # Override: If frame has significant text/UI content, prefer 4:4:4 for sharpness
+                            # Detect using gradient magnitude (Sobel) - fast, no ML needed
+                            adaptive_444 = False
+                            if not base_use_420 or (quality >= 80 and not q_mode == "speed"):
+                                try:
+                                    # Quick text detection: high gradient density = text/UI
+                                    gray = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2GRAY)
+                                    # Use small kernel for speed
+                                    grad_x = cv2.Sobel(gray, cv2.CV_16S, 1, 0, ksize=3)
+                                    grad_y = cv2.Sobel(gray, cv2.CV_16S, 0, 1, ksize=3)
+                                    mag = cv2.magnitude(grad_x.astype(np.float32), grad_y.astype(np.float32))
+                                    # Threshold for strong edges (text/UI)
+                                    _, edge_mask = cv2.threshold(mag, 30, 255, cv2.THRESH_BINARY)
+                                    edge_ratio = cv2.countNonZero(edge_mask.astype(np.uint8)) / (gray.shape[0] * gray.shape[1])
+                                    # If > 8% pixels are strong edges, likely text/UI heavy
+                                    if edge_ratio > 0.08:
+                                        adaptive_444 = True
+                                except Exception:
+                                    pass
+
+                            # Final chroma decision
+                            use_420 = base_use_420 and not adaptive_444
                             if use_420:
                                 # 4:2:0: Giảm 30-40% bandwidth, decode nhanh hơn trên CPU cũ
                                 if hasattr(cv2, "IMWRITE_JPEG_SAMPLING_FACTOR") and hasattr(cv2, "IMWRITE_JPEG_SAMPLING_FACTOR_420"):
                                     encode_param.extend([int(cv2.IMWRITE_JPEG_SAMPLING_FACTOR), int(cv2.IMWRITE_JPEG_SAMPLING_FACTOR_420)])
                             else:
-                                # 4:4:4: Chỉ dùng khi quality >= 75 VÀ không phải legacy VÀ mạng tốt
+                                # 4:4:4: Text/UI detected OR high quality mode on good network
                                 _jpeg_444_min = 75
                                 if quality >= _jpeg_444_min and hasattr(cv2, "IMWRITE_JPEG_SAMPLING_FACTOR") and hasattr(cv2, "IMWRITE_JPEG_SAMPLING_FACTOR_444"):
                                     encode_param.extend([int(cv2.IMWRITE_JPEG_SAMPLING_FACTOR), int(cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444)])

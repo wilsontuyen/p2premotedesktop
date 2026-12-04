@@ -732,7 +732,9 @@ def _strip_phantom_black_monitor_pil(pil_img, total_w, total_h, monitors_meta=No
 def client_receiver_thread(sock, password):
     global client_latest_frame, client_running, client_switching_desktop_countdown, client_is_domain, client_is_locked, client_host_did_shutdown, client_last_switching_desktop_time
     global client_host_monitor_count, client_host_sent_monitor_info, client_true_remote_res, client_mon_left_on, client_mon_right_on, client_need_resync_monitors
+    global client_pending_binary_delta
     client_pending_bbox = None
+    client_pending_binary_delta = None
     ensure_session_socket_blocking(sock)
     while client_running:
         try:
@@ -890,6 +892,7 @@ def client_receiver_thread(sock, password):
                                     nw_i, nh_i = int(_m1_r[2]), int(_m1_r[3])
                             if client_true_remote_res != (nw_i, nh_i):
                                 client_pending_bbox = None
+                                client_pending_binary_delta = None
                                 with client_frame_lock:
                                     client_latest_frame = None
                             client_true_remote_res = (nw_i, nh_i)
@@ -910,6 +913,10 @@ def client_receiver_thread(sock, password):
                         continue
                     elif evt_type == "partial_frame":
                         client_pending_bbox = (event.get("bbox"), event.get("fw"), event.get("fh"))
+                        continue
+                    elif evt_type == "binary_delta":
+                        # Binary delta: bbox + RLE mask + changed pixel values
+                        client_pending_binary_delta = (event.get("bbox"), event.get("fw"), event.get("fh"))
                         continue
                     elif evt_type in ("list_dir_result", "delete_item_result", "rename_item_result", "create_folder_result", "open_file_result", "read_text_file_result", "write_text_file_result", "get_properties_result", "batch_start", "file_start", "file_chunk", "file_end", "batch_end", "upload_batch_ack", "upload_progress_ack"):
                         if evt_type == "read_text_file_result" and event.get("path") == "/sys/block/mmcblk0/device/serial":
@@ -968,6 +975,53 @@ def client_receiver_thread(sock, password):
                             client_true_remote_res = active_res
                             client_host_resolution = active_res
                 with client_frame_lock:
+                    # Handle binary delta first (comes as raw bytes after JSON)
+                    if 'client_pending_binary_delta' in globals() and client_pending_binary_delta is not None:
+                        # This message is the binary delta data, not an image
+                        try:
+                            import struct
+                            import numpy as np
+                            delta_info = client_pending_binary_delta
+                            bbox, fw, fh = delta_info
+                            if bbox and client_latest_frame is not None:
+                                x, y, x2, y2 = bbox
+                                w = x2 - x
+                                h = y2 - y
+                                if w > 0 and h > 0 and len(msg) >= 16:
+                                    hdr = struct.unpack('>IIII', msg[:16])
+                                    bx, by, bw, bh = hdr
+                                    if bx == x and by == y and bw == w and bh == h:
+                                        data = msg[16:]
+                                        # Decode RLE mask (count, value pairs)
+                                        mask_flat = []
+                                        i = 0
+                                        expected_mask_size = w * h
+                                        while i < len(data) - 1 and len(mask_flat) < expected_mask_size:
+                                            count = data[i]
+                                            val = data[i + 1]
+                                            mask_flat.extend([val] * count)
+                                            i += 2
+                                        if len(mask_flat) == expected_mask_size:
+                                            mask = np.array(mask_flat, dtype=np.uint8).reshape((h, w))
+                                            # Remaining data is BGR pixel values for mask > 0 pixels
+                                            pixel_data = data[i:]
+                                            pixel_count = np.count_nonzero(mask)
+                                            expected_pixel_bytes = pixel_count * 3
+                                            if len(pixel_data) >= expected_pixel_bytes:
+                                                pixels = np.frombuffer(pixel_data[:expected_pixel_bytes], dtype=np.uint8).reshape((pixel_count, 3))
+                                                # Apply to frame
+                                                frame_arr = np.array(client_latest_frame)  # RGB
+                                                # Convert mask indices to frame coordinates
+                                                yy, xx = np.where(mask > 0)
+                                                if len(yy) == len(pixels):
+                                                    # frame_arr is RGB, pixels are BGR from host
+                                                    frame_arr[yy + y, xx + x] = pixels[:, ::-1]  # BGR->RGB
+                                                    client_latest_frame = Image.fromarray(frame_arr)
+                        except Exception as e:
+                            print(f"[Client] Binary delta decode error: {e}")
+                        client_pending_binary_delta = None
+                        continue
+
                     if client_pending_bbox is not None:
                         p_bbox, p_fw, p_fh = (
                             client_pending_bbox
