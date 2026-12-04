@@ -4053,6 +4053,16 @@ def run_clipboard_agent_mode():
                 pass
             job_meta = list(((job.get("info") or {}).get("files") if job else None) or [])
             _agent_cleanup_partial(leftover, files_meta=job_meta, wipe_all_staging=False)
+            # Xóa file probe RemoteDesktop_Paste_Trigger.tmp còn sót lại ở thư mục đích
+            # khi người dùng bấm Hủy trong dialog ghi đè — tránh để lại file rác 0 byte.
+            try:
+                dest_dir = job.get("dest") or _agent_cached_explorer_path
+                if dest_dir and os.path.isdir(dest_dir):
+                    probe_path = os.path.join(dest_dir, "RemoteDesktop_Paste_Trigger.tmp")
+                    if os.path.exists(probe_path):
+                        _retry_remove_path(probe_path, retries=4)
+            except Exception:
+                pass
             try:
                 threading.Timer(
                     0.4,
