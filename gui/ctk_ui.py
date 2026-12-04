@@ -120,6 +120,7 @@ class GradientPillButton(tk.Canvas):
         self._is_kb_focusable = True
 
         self.bind("<Configure>", self._redraw)
+        self.bind("<Map>", self._redraw, add="+")
         self.bind("<Enter>", self._on_enter)
         self.bind("<Leave>", self._on_leave)
         self.bind("<Button-1>", self._on_click)
@@ -268,6 +269,88 @@ class GradientPillButton(tk.Canvas):
             self.delete("all")
             self.configure(bg=self._stops[0])
             self.create_text(w // 2, h // 2, text=self._text, fill=self._text_color, font=self._font)
+
+
+def redraw_ctk_widget_tree(root_widget):
+    """Ép vẽ lại toàn bộ cây widget CustomTkinter, GradientPillButton và tk.Canvas sau khi
+    chuyển đổi phiên RDP -> Console (tscon / WM_DISPLAYCHANGE) hoặc khi bung cửa sổ từ khay hệ thống."""
+    if root_widget is None:
+        return
+    try:
+        if not root_widget.winfo_exists():
+            return
+    except Exception:
+        return
+
+    stack = [root_widget]
+    visited = set()
+    while stack:
+        w = stack.pop()
+        wid = id(w)
+        if wid in visited:
+            continue
+        visited.add(wid)
+        try:
+            if not w.winfo_exists():
+                continue
+        except Exception:
+            continue
+
+        try:
+            if isinstance(w, GradientPillButton):
+                w._local_cache.clear()
+                w._redraw()
+                cw = max(1, int(w.winfo_width() or 1))
+                ch = max(1, int(w.winfo_height() or 1))
+                try:
+                    w.event_generate("<Expose>", x=0, y=0, width=cw, height=ch)
+                except Exception:
+                    pass
+            elif CTK_AVAILABLE and isinstance(w, ctk.CTkBaseClass):
+                try:
+                    tk.Frame.configure(w, bg=w._apply_appearance_mode(w._bg_color))
+                except Exception:
+                    pass
+                try:
+                    w._draw(no_color_updates=False)
+                except Exception:
+                    pass
+                cnv = getattr(w, "_canvas", None)
+                if cnv is not None:
+                    try:
+                        if cnv.winfo_exists():
+                            cw = max(1, int(cnv.winfo_width() or 1))
+                            ch = max(1, int(cnv.winfo_height() or 1))
+                            tmp_id = cnv.create_rectangle(0, 0, cw, ch, outline="", fill="")
+                            cnv.delete(tmp_id)
+                            cnv.event_generate("<Expose>", x=0, y=0, width=cw, height=ch)
+                    except Exception:
+                        pass
+            elif isinstance(w, tk.Canvas):
+                try:
+                    cw = max(1, int(w.winfo_width() or 1))
+                    ch = max(1, int(w.winfo_height() or 1))
+                    tmp_id = w.create_rectangle(0, 0, cw, ch, outline="", fill="")
+                    w.delete(tmp_id)
+                    w.event_generate("<Expose>", x=0, y=0, width=cw, height=ch)
+                except Exception:
+                    pass
+            elif isinstance(w, (tk.Label, tk.Button, tk.Entry, tk.Checkbutton, tk.Frame)):
+                try:
+                    cw = max(1, int(w.winfo_width() or 1))
+                    ch = max(1, int(w.winfo_height() or 1))
+                    w.event_generate("<Expose>", x=0, y=0, width=cw, height=ch)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
+        try:
+            children = w.winfo_children()
+            if children:
+                stack.extend(reversed(children))
+        except Exception:
+            pass
 
 
 def default_ui_font_family():
@@ -1220,36 +1303,36 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
     if is_neon:
         left_card_bg = "#151026"
         right_card_bg = "#0B152B"
-        left_halo = CFrame(container, fg_color="#3B1033", corner_radius=18, border_width=1, border_color="#8A1E5E")
-        right_halo = CFrame(container, fg_color="#072C42", corner_radius=18, border_width=1, border_color="#0A6E8A")
+        left_halo = CFrame(container, fg_color="#3B1033", corner_radius=12, border_width=1, border_color="#8A1E5E")
+        right_halo = CFrame(container, fg_color="#072C42", corner_radius=12, border_width=1, border_color="#0A6E8A")
         left_halo.grid(row=0, column=0, sticky="nsew", padx=(0, 7))
         right_halo.grid(row=0, column=1, sticky="nsew", padx=(7, 0))
-        left = CFrame(left_halo, fg_color=left_card_bg, corner_radius=16, border_width=2, border_color="#FF3D94")
-        right = CFrame(right_halo, fg_color=right_card_bg, corner_radius=16, border_width=2, border_color="#00EEFF")
-        left.pack(fill=tk.BOTH, expand=True, padx=2, pady=2)
-        right.pack(fill=tk.BOTH, expand=True, padx=2, pady=2)
+        left = CFrame(left_halo, fg_color=left_card_bg, corner_radius=10, border_width=2, border_color="#FF3D94")
+        right = CFrame(right_halo, fg_color=right_card_bg, corner_radius=10, border_width=2, border_color="#00EEFF")
+        left.pack(fill=tk.BOTH, expand=True, padx=3, pady=3)
+        right.pack(fill=tk.BOTH, expand=True, padx=3, pady=3)
     elif is_space:
         left_card_bg = "#100B29"
         right_card_bg = "#080E2B"
-        left_halo = CFrame(container, fg_color="#261047", corner_radius=18, border_width=1, border_color="#7E22CE")
-        right_halo = CFrame(container, fg_color="#0D1D52", corner_radius=18, border_width=1, border_color="#2563EB")
+        left_halo = CFrame(container, fg_color="#261047", corner_radius=12, border_width=1, border_color="#7E22CE")
+        right_halo = CFrame(container, fg_color="#0D1D52", corner_radius=12, border_width=1, border_color="#2563EB")
         left_halo.grid(row=0, column=0, sticky="nsew", padx=(0, 7))
         right_halo.grid(row=0, column=1, sticky="nsew", padx=(7, 0))
-        left = CFrame(left_halo, fg_color=left_card_bg, corner_radius=16, border_width=2, border_color="#B845FF")
-        right = CFrame(right_halo, fg_color=right_card_bg, corner_radius=16, border_width=2, border_color="#4F8BFF")
-        left.pack(fill=tk.BOTH, expand=True, padx=2, pady=2)
-        right.pack(fill=tk.BOTH, expand=True, padx=2, pady=2)
+        left = CFrame(left_halo, fg_color=left_card_bg, corner_radius=10, border_width=2, border_color="#B845FF")
+        right = CFrame(right_halo, fg_color=right_card_bg, corner_radius=10, border_width=2, border_color="#4F8BFF")
+        left.pack(fill=tk.BOTH, expand=True, padx=3, pady=3)
+        right.pack(fill=tk.BOTH, expand=True, padx=3, pady=3)
     elif is_cyber:
         left_card_bg = "#06092B"
         right_card_bg = "#030826"
-        left_halo = CFrame(container, fg_color="#3B078A", corner_radius=18, border_width=1, border_color="#9333EA")
-        right_halo = CFrame(container, fg_color="#1D0B5E", corner_radius=18, border_width=1, border_color="#6366F1")
+        left_halo = CFrame(container, fg_color="#3B078A", corner_radius=12, border_width=1, border_color="#9333EA")
+        right_halo = CFrame(container, fg_color="#1D0B5E", corner_radius=12, border_width=1, border_color="#6366F1")
         left_halo.grid(row=0, column=0, sticky="nsew", padx=(0, 7))
         right_halo.grid(row=0, column=1, sticky="nsew", padx=(7, 0))
-        left = CFrame(left_halo, fg_color=left_card_bg, corner_radius=16, border_width=2, border_color="#E291FA")
-        right = CFrame(right_halo, fg_color=right_card_bg, corner_radius=16, border_width=2, border_color="#A5B4FC")
-        left.pack(fill=tk.BOTH, expand=True, padx=2, pady=2)
-        right.pack(fill=tk.BOTH, expand=True, padx=2, pady=2)
+        left = CFrame(left_halo, fg_color=left_card_bg, corner_radius=10, border_width=2, border_color="#E291FA")
+        right = CFrame(right_halo, fg_color=right_card_bg, corner_radius=10, border_width=2, border_color="#A5B4FC")
+        left.pack(fill=tk.BOTH, expand=True, padx=3, pady=3)
+        right.pack(fill=tk.BOTH, expand=True, padx=3, pady=3)
     else:
         left_card_bg = card
         right_card_bg = card
@@ -1290,16 +1373,16 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
         _make_top_banner_header(left, _("CHO PHÉP ĐIỀU KHIỂN"), "#FAB387", "#11111B", F(15, "bold"), height=42, corner_radius=14)
     elif is_neon:
         CLabel(left, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color="#FF4D99",
-               height=32, pady=6).pack(pady=(11, 3))
+               height=32, pady=6).pack(padx=16, pady=(10, 3))
     elif is_space:
         CLabel(left, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color="#C084FC",
-               height=32, pady=6).pack(pady=(11, 3))
+               height=32, pady=6).pack(padx=16, pady=(10, 3))
     elif is_cyber:
         CLabel(left, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color="#E291FA",
-               height=32, pady=6).pack(pady=(11, 3))
+               height=32, pady=6).pack(padx=16, pady=(10, 3))
     else:
         CLabel(left, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color=accent,
-               height=32, pady=6).pack(pady=(14, 4))
+               height=32, pady=6).pack(padx=16, pady=(14, 4))
 
     caption(left, _("Mã ID của bạn:"))
     if is_neon:
@@ -1416,16 +1499,16 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
         _make_top_banner_header(right, _("ĐIỀU KHIỂN ĐỐI TÁC"), "#89DCEB", "#11111B", F(15, "bold"), height=42, corner_radius=14)
     elif is_neon:
         CLabel(right, text=_("ĐIỀU KHIỂN ĐỐI TÁC"), font=F(15, "bold"), text_color="#00F0FF",
-               height=32, pady=6).pack(pady=(11, 3))
+               height=32, pady=6).pack(padx=16, pady=(10, 3))
     elif is_space:
         CLabel(right, text=_("ĐIỀU KHIỂN ĐỐI TÁC"), font=F(15, "bold"), text_color="#60A5FA",
-               height=32, pady=6).pack(pady=(11, 3))
+               height=32, pady=6).pack(padx=16, pady=(10, 3))
     elif is_cyber:
         CLabel(right, text=_("ĐIỀU KHIỂN ĐỐI TÁC"), font=F(15, "bold"), text_color="#A3F014",
-               height=32, pady=6).pack(pady=(11, 3))
+               height=32, pady=6).pack(padx=16, pady=(10, 3))
     else:
         CLabel(right, text=_("ĐIỀU KHIỂN ĐỐI TÁC"), font=F(15, "bold"), text_color=accent,
-               height=32, pady=6).pack(pady=(14, 4))
+               height=32, pady=6).pack(padx=16, pady=(14, 4))
 
     ent_border_r = "#7B2CBF" if is_neon else ("#4C1D95" if is_space else ("#5B21B6" if is_cyber else ("#45475A" if is_mocha else div_col)))
     ent_focus_r = "#00F0FF" if is_neon else ("#60A5FA" if is_space else ("#9FEF00" if is_cyber else ("#89DCEB" if is_mocha else accent)))
@@ -1643,22 +1726,22 @@ def build_host_window_ctk(self, E, app_font):
     # ---- Card chính ----
     if is_neon:
         panel_bg = "#151026"
-        halo = CFrame(self, fg_color="#3B1033", corner_radius=18, border_width=1, border_color="#8A1E5E")
+        halo = CFrame(self, fg_color="#3B1033", corner_radius=12, border_width=1, border_color="#8A1E5E")
         halo.pack(fill=tk.X, expand=False, padx=18, pady=(0, 10))
-        panel = CFrame(halo, fg_color=panel_bg, corner_radius=16, border_width=2, border_color="#FF3D94")
-        panel.pack(fill=tk.X, expand=True, padx=2, pady=2)
+        panel = CFrame(halo, fg_color=panel_bg, corner_radius=10, border_width=2, border_color="#FF3D94")
+        panel.pack(fill=tk.X, expand=True, padx=3, pady=3)
     elif is_space:
         panel_bg = "#100B29"
-        halo = CFrame(self, fg_color="#261047", corner_radius=18, border_width=1, border_color="#7E22CE")
+        halo = CFrame(self, fg_color="#261047", corner_radius=12, border_width=1, border_color="#7E22CE")
         halo.pack(fill=tk.X, expand=False, padx=18, pady=(0, 10))
-        panel = CFrame(halo, fg_color=panel_bg, corner_radius=16, border_width=2, border_color="#B845FF")
-        panel.pack(fill=tk.X, expand=True, padx=2, pady=2)
+        panel = CFrame(halo, fg_color=panel_bg, corner_radius=10, border_width=2, border_color="#B845FF")
+        panel.pack(fill=tk.X, expand=True, padx=3, pady=3)
     elif is_cyber:
         panel_bg = "#06092B"
-        halo = CFrame(self, fg_color="#3B078A", corner_radius=18, border_width=1, border_color="#9333EA")
+        halo = CFrame(self, fg_color="#3B078A", corner_radius=12, border_width=1, border_color="#9333EA")
         halo.pack(fill=tk.X, expand=False, padx=18, pady=(0, 10))
-        panel = CFrame(halo, fg_color=panel_bg, corner_radius=16, border_width=2, border_color="#E291FA")
-        panel.pack(fill=tk.X, expand=True, padx=2, pady=2)
+        panel = CFrame(halo, fg_color=panel_bg, corner_radius=10, border_width=2, border_color="#E291FA")
+        panel.pack(fill=tk.X, expand=True, padx=3, pady=3)
     elif is_mocha:
         panel_bg = card
         panel = CFrame(self, fg_color=card, corner_radius=16, border_width=1, border_color="#45475A")
@@ -1673,16 +1756,16 @@ def build_host_window_ctk(self, E, app_font):
         _make_top_banner_header(panel, _("CHO PHÉP ĐIỀU KHIỂN"), "#FAB387", "#11111B", F(15, "bold"), height=42, corner_radius=14)
     elif is_neon:
         CLabel(panel, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color="#FF4D99",
-               height=32, pady=6).pack(fill=tk.X, pady=(12, 6))
+               height=32, pady=6).pack(padx=18, pady=(12, 6))
     elif is_space:
         CLabel(panel, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color="#C084FC",
-               height=32, pady=6).pack(fill=tk.X, pady=(12, 6))
+               height=32, pady=6).pack(padx=18, pady=(12, 6))
     elif is_cyber:
         CLabel(panel, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color="#E291FA",
-               height=32, pady=6).pack(fill=tk.X, pady=(12, 6))
+               height=32, pady=6).pack(padx=18, pady=(12, 6))
     else:
         CLabel(panel, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color=accent,
-               height=32, pady=6).pack(fill=tk.X, pady=(14, 6))
+               height=32, pady=6).pack(padx=18, pady=(14, 6))
 
     def caption(text):
         CLabel(panel, text=text, font=F(12), text_color=txt_gray,

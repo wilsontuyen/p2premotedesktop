@@ -3042,6 +3042,11 @@ class HostMixin:
             last_h = getattr(self, '_last_border_h', 0)
             
             if current_w != last_w or current_h != last_h:
+                if hasattr(self, "schedule_session_ui_redraw"):
+                    try:
+                        self.schedule_session_ui_redraw("border_resolution_change")
+                    except Exception:
+                        pass
                 if getattr(self, 'host_border_wins', None):
                     self.show_host_connection_border()
                     return

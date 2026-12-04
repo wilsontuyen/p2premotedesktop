@@ -1143,8 +1143,13 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
         
         # Restore Event Listener for waking the GUI
         if not self.is_headless:
+            self._session_ui_redraw_queue = []
+            self.bind("<Map>", self._on_root_window_mapped, add="+")
             threading.Thread(target=self.restore_event_listener_thread, daemon=True).start()
             threading.Thread(target=self.screen_cover_event_listener_thread, daemon=True).start()
+            if sys.platform == "win32":
+                threading.Thread(target=self.gui_session_display_listener_thread, daemon=True).start()
+                self.after(400, self._poll_session_ui_events)
     def screen_cover_event_listener_thread(self):
         if sys.platform != "win32":
             return
@@ -1215,6 +1220,146 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
             else:
                 time.sleep(0.5)
                 break
+
+    def _on_root_window_mapped(self, event=None):
+        """Khi cửa sổ chính được mở lại từ Taskbar / Tray (Map), ép vẽ lại toàn bộ CustomTkinter & GDI."""
+        if event is not None and getattr(event, "widget", None) is not self:
+            return
+        self.schedule_session_ui_redraw("root_map")
+
+    def schedule_session_ui_redraw(self, reason=""):
+        """Lên lịch vẽ lại sâu theo nhiều nhịp để bao phủ trọn quá trình ngắt MS RDP -> tscon -> Console."""
+        if getattr(self, "is_headless", False):
+            return
+        prev_ids = getattr(self, "_ui_redraw_after_ids", None)
+        if prev_ids:
+            for aid in prev_ids:
+                try:
+                    self.after_cancel(aid)
+                except Exception:
+                    pass
+        new_ids = []
+        for delay_ms in (25, 180, 600, 1400, 2600):
+            try:
+                aid = self.after(delay_ms, lambda: self.force_repaint(deep=True))
+                new_ids.append(aid)
+            except Exception:
+                pass
+        self._ui_redraw_after_ids = new_ids
+
+    def gui_session_display_listener_thread(self):
+        """Lắng nghe trực tiếp WM_WTSSESSION_CHANGE và WM_DISPLAYCHANGE trên tiến trình GUI Windows
+        để tự động vẽ lại toàn bộ canvas CustomTkinter ngay khi ngắt MS RDP / chuyển về Console."""
+        if sys.platform != "win32":
+            return
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            user32 = ctypes.windll.user32
+            kernel32 = ctypes.windll.kernel32
+            wtsapi32 = ctypes.windll.wtsapi32
+
+            LRESULT = ctypes.c_ssize_t
+            WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+
+            class WNDCLASSW(ctypes.Structure):
+                _fields_ = [
+                    ("style", wintypes.UINT),
+                    ("lpfnWndProc", WNDPROC),
+                    ("cbClsExtra", ctypes.c_int),
+                    ("cbWndExtra", ctypes.c_int),
+                    ("hInstance", wintypes.HINSTANCE),
+                    ("hIcon", wintypes.HANDLE),
+                    ("hCursor", wintypes.HANDLE),
+                    ("hbrBackground", wintypes.HANDLE),
+                    ("lpszMenuName", wintypes.LPCWSTR),
+                    ("lpszClassName", wintypes.LPCWSTR),
+                ]
+
+            WM_WTSSESSION_CHANGE = 0x02B1
+            WM_DISPLAYCHANGE = 0x007E
+            WM_DPICHANGED = 0x02E0
+            WM_SYSCOLORCHANGE = 0x0015
+            WM_THEMECHANGED = 0x031A
+            WM_DWMCOMPOSITIONCHANGED = 0x031E
+
+            def _push_redraw(reason_tag):
+                q = getattr(self, "_session_ui_redraw_queue", None)
+                if q is not None and len(q) < 32:
+                    q.append(reason_tag)
+
+            def _wndproc(hwnd, msg, wparam, lparam):
+                try:
+                    if msg == WM_WTSSESSION_CHANGE:
+                        code = int(wparam)
+                        # 1: console_connect, 2: console_disconnect, 3: remote_connect, 4: remote_disconnect, 5: logon, 8: unlock
+                        if code in (1, 2, 3, 4, 5, 8):
+                            print(f"[GUI] WM_WTSSESSION_CHANGE code={code} -> queueing deep UI redraw")
+                            _push_redraw(f"wts_{code}")
+                        return 0
+                    if msg in (WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SYSCOLORCHANGE, WM_THEMECHANGED, WM_DWMCOMPOSITIONCHANGED):
+                        _push_redraw(f"wm_{int(msg):#x}")
+                except Exception:
+                    pass
+                return user32.DefWindowProcW(hwnd, msg, wparam, lparam)
+
+            self._gui_wts_wndproc_ref = WNDPROC(_wndproc)
+            cls_name = f"EasyRDGuiSessionWatch_{os.getpid()}"
+            wc = WNDCLASSW()
+            wc.lpfnWndProc = self._gui_wts_wndproc_ref
+            wc.hInstance = kernel32.GetModuleHandleW(None)
+            wc.lpszClassName = cls_name
+            user32.RegisterClassW(ctypes.byref(wc))
+            hwnd = user32.CreateWindowExW(
+                0, cls_name, cls_name, 0, 0, 0, 0, 0, None, None, wc.hInstance, None
+            )
+            if not hwnd:
+                return
+            # NOTIFY_FOR_THIS_SESSION = 0 (không yêu cầu quyền SYSTEM)
+            wtsapi32.WTSRegisterSessionNotification(hwnd, 0)
+            msg = wintypes.MSG()
+            while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) != 0:
+                user32.TranslateMessage(ctypes.byref(msg))
+                user32.DispatchMessageW(ctypes.byref(msg))
+        except Exception as e:
+            print(f"[GUI] Session/Display watcher stopped: {e}")
+
+    def _poll_session_ui_events(self):
+        """Main-thread poller (tuân thủ thread-safety của Tkinter): nhận sự kiện chuyển phiên RDP/Console
+        từ luồng Win32 và theo dõi trực tiếp SM_REMOTESESSION + độ phân giải màn hình."""
+        if getattr(self, "is_headless", False):
+            return
+        try:
+            if not self.winfo_exists():
+                return
+        except Exception:
+            return
+        triggered_reasons = []
+        q = getattr(self, "_session_ui_redraw_queue", None)
+        if q:
+            while q:
+                try:
+                    triggered_reasons.append(q.pop(0))
+                except Exception:
+                    break
+        if sys.platform == "win32":
+            try:
+                import ctypes
+                u32 = ctypes.windll.user32
+                cur_sig = (bool(u32.GetSystemMetrics(4096)), int(u32.GetSystemMetrics(0)), int(u32.GetSystemMetrics(1)))
+                prev_sig = getattr(self, "_last_display_session_sig", None)
+                self._last_display_session_sig = cur_sig
+                if prev_sig is not None and cur_sig != prev_sig:
+                    triggered_reasons.append(f"metrics_{prev_sig}->{cur_sig}")
+            except Exception:
+                pass
+        if triggered_reasons:
+            self.schedule_session_ui_redraw(",".join(triggered_reasons))
+        try:
+            self.after(350, self._poll_session_ui_events)
+        except Exception:
+            pass
         
     def change_theme(self):
         from gui.themes import change_app_theme
@@ -1541,24 +1686,51 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
             except Exception:
                 pass
 
-            # Thu thập HWND của tất cả child frames
-            for child in self.winfo_children():
+            # Thu thập đệ quy HWND của toàn bộ cây widget (bao gồm CTkFrame._canvas sâu nhiều tầng & hộp thoại con)
+            seen_hwnds = set(hwnds)
+            widget_stack = [self]
+            visited_widgets = set()
+            while widget_stack:
+                w_item = widget_stack.pop()
+                wid_py = id(w_item)
+                if wid_py in visited_widgets:
+                    continue
+                visited_widgets.add(wid_py)
                 try:
-                    cid = child.winfo_id()
-                    if cid and cid not in hwnds:
+                    if not w_item.winfo_exists():
+                        continue
+                except Exception:
+                    continue
+                try:
+                    cid = w_item.winfo_id()
+                    if cid and cid not in seen_hwnds:
+                        seen_hwnds.add(cid)
                         hwnds.append(cid)
-                    for sub in child.winfo_children():
-                        try:
-                            sid = sub.winfo_id()
-                            if sid and sid not in hwnds:
-                                hwnds.append(sid)
-                        except Exception:
-                            pass
+                except Exception:
+                    pass
+                if isinstance(w_item, (tk.Tk, tk.Toplevel)):
+                    try:
+                        tfh = int(w_item.frame(), 16)
+                        if tfh and tfh not in seen_hwnds:
+                            seen_hwnds.add(tfh)
+                            hwnds.append(tfh)
+                    except Exception:
+                        pass
+                try:
+                    w_children = w_item.winfo_children()
+                    if w_children:
+                        widget_stack.extend(w_children)
                 except Exception:
                     pass
 
-            if not getattr(self, "_anti_white_bg_brush", None):
-                hex_bg = getattr(self, "bg_color", "#1E1E24").lstrip("#")
+            hex_bg = getattr(self, "bg_color", "#1E1E24").lstrip("#")
+            if getattr(self, "_anti_white_bg_hex", None) != hex_bg or not getattr(self, "_anti_white_bg_brush", None):
+                old_brush = getattr(self, "_anti_white_bg_brush", None)
+                if old_brush:
+                    try:
+                        gdi32.DeleteObject(ctypes.c_void_p(old_brush))
+                    except Exception:
+                        pass
                 if len(hex_bg) == 6:
                     r = int(hex_bg[0:2], 16)
                     g = int(hex_bg[2:4], 16)
@@ -1566,6 +1738,7 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
                     self._anti_white_bg_brush = gdi32.CreateSolidBrush(r | (g << 8) | (b << 16))
                 else:
                     self._anti_white_bg_brush = gdi32.CreateSolidBrush(0x00241E1E)
+                self._anti_white_bg_hex = hex_bg
             bg_brush = self._anti_white_bg_brush
 
             for h in hwnds:
@@ -1585,29 +1758,74 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
         except Exception as e:
             pass
 
-    def force_repaint(self):
-        """Ép Windows GDI vẽ lại toàn bộ cửa sổ (bỏ hoàn toàn RDW_ERASE để không xóa nền trắng)."""
+    def force_repaint(self, deep=False):
+        """Ép Tkinter / CustomTkinter và Windows GDI vẽ lại toàn bộ cửa sổ (không dùng RDW_ERASE)."""
         try:
+            if not self.winfo_exists():
+                return False
+        except Exception:
+            return False
+        try:
+            if sys.platform == "win32":
+                import ctypes
+                user32 = ctypes.windll.user32
+                # Nếu phiên đang ở khoảng trống WTSDisconnected (chưa gắn xong vào Console), không ép Tk vẽ vào DC rỗng
+                hdc_screen = user32.GetDC(0)
+                if not hdc_screen:
+                    return False
+                user32.ReleaseDC(0, hdc_screen)
+
+            if deep:
+                try:
+                    from gui.ctk_ui import redraw_ctk_widget_tree
+                    redraw_ctk_widget_tree(self)
+                except Exception:
+                    pass
+                try:
+                    from gui.themes import apply_window_titlebar_theme
+                    apply_window_titlebar_theme(self, getattr(self, "_last_applied_theme", None))
+                    for child_w in self.winfo_children():
+                        if isinstance(child_w, tk.Toplevel) and child_w.winfo_exists():
+                            apply_window_titlebar_theme(child_w, getattr(self, "_last_applied_theme", None))
+                except Exception:
+                    pass
+                self.apply_anti_white_box_styles()
+
             self.update_idletasks()
             if sys.platform == "win32":
                 import ctypes
                 user32 = ctypes.windll.user32
                 # TUYỆT ĐỐI KHÔNG DÙNG RDW_ERASE (0x0004) vì sẽ xóa nền bằng White Brush gây ra mảng trắng!
-                # RDW_INVALIDATE (0x0001) | RDW_ALLCHILDREN (0x0080) | RDW_UPDATENOW (0x0100) = 0x0181
-                RDW_FLAGS = 0x0181
-                hwnd = self.winfo_id()
-                if hwnd:
-                    user32.InvalidateRect(ctypes.c_void_p(hwnd), None, False)
-                    user32.RedrawWindow(ctypes.c_void_p(hwnd), None, None, RDW_FLAGS)
+                # RDW_INVALIDATE (0x0001) | RDW_ALLCHILDREN (0x0080) | RDW_UPDATENOW (0x0100) | RDW_FRAME (0x0400) = 0x0581
+                RDW_FLAGS = 0x0581
+                top_windows = [self]
+                border_wins = set(getattr(self, "host_border_wins", None) or ())
                 try:
-                    fh = int(self.frame(), 16)
-                    if fh and fh != hwnd:
-                        user32.InvalidateRect(ctypes.c_void_p(fh), None, False)
-                        user32.RedrawWindow(ctypes.c_void_p(fh), None, None, RDW_FLAGS)
+                    for child_w in self.winfo_children():
+                        if child_w in border_wins:
+                            continue
+                        if isinstance(child_w, tk.Toplevel) and child_w.winfo_exists() and child_w.state() != "withdrawn":
+                            top_windows.append(child_w)
                 except Exception:
                     pass
+                for win_obj in top_windows:
+                    try:
+                        wh = win_obj.winfo_id()
+                        if wh:
+                            user32.InvalidateRect(ctypes.c_void_p(wh), None, False)
+                            user32.RedrawWindow(ctypes.c_void_p(wh), None, None, RDW_FLAGS)
+                    except Exception:
+                        pass
+                    try:
+                        fh = int(win_obj.frame(), 16)
+                        if fh:
+                            user32.InvalidateRect(ctypes.c_void_p(fh), None, False)
+                            user32.RedrawWindow(ctypes.c_void_p(fh), None, None, RDW_FLAGS)
+                    except Exception:
+                        pass
+            return True
         except Exception:
-            pass
+            return False
 
     def load_window_position(self):
         # Force Tkinter to calculate proper font/widget scales based on physical DPI
@@ -3424,6 +3642,19 @@ Comment=Remote Desktop P2P AutoStart
         """Polling loop chạy trên main Tkinter thread - kiểm tra Signaling mỗi 3s và cập nhật status UI đáng tin cậy."""
         if not getattr(self, 'running_server', True):
             return
+
+        if not getattr(self, 'is_headless', False) and sys.platform == "win32":
+            try:
+                import ctypes
+                u32 = ctypes.windll.user32
+                cur_sig = (bool(u32.GetSystemMetrics(4096)), int(u32.GetSystemMetrics(0)), int(u32.GetSystemMetrics(1)))
+                prev_sig = getattr(self, "_last_display_session_sig", None)
+                self._last_display_session_sig = cur_sig
+                if prev_sig is not None and cur_sig != prev_sig:
+                    print(f"[GUI] Display/RDP session metrics changed {prev_sig} -> {cur_sig}, triggering deep UI redraw")
+                    self.schedule_session_ui_redraw("poll_metrics")
+            except Exception:
+                pass
             
         # Check if service became active (skip in QuickSupport mode)
         if not getattr(self, 'is_headless', False) and not getattr(self, 'is_service_active', False) and not getattr(self, 'is_quicksupport', False):
@@ -3723,18 +3954,27 @@ Comment=Remote Desktop P2P AutoStart
             try:
                 if sys.platform == "win32":
                     import ctypes
-                    hwnd = self.winfo_id()
+                    user32 = ctypes.windll.user32
                     GWL_EXSTYLE = -20
                     WS_EX_LAYERED = 0x00080000
-                    style = ctypes.windll.user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
-                    if style & WS_EX_LAYERED:
-                        ctypes.windll.user32.SetWindowLongW(hwnd, GWL_EXSTYLE, style & ~WS_EX_LAYERED)
+                    check_hwnds = [self.winfo_id()]
+                    try:
+                        fh = int(self.frame(), 16)
+                        if fh and fh not in check_hwnds:
+                            check_hwnds.append(fh)
+                    except Exception:
+                        pass
+                    for h in check_hwnds:
+                        if h:
+                            style = user32.GetWindowLongW(ctypes.c_void_p(h), GWL_EXSTYLE)
+                            if style & WS_EX_LAYERED:
+                                user32.SetWindowLongW(ctypes.c_void_p(h), GWL_EXSTYLE, style & ~WS_EX_LAYERED)
             except Exception:
                 pass
         try:
             self.lift()
             self.attributes("-topmost", True)
-            self.after(400, lambda: self.attributes("-topmost", False))
+            self.after(400, lambda: (self.attributes("-topmost", False), self.force_repaint(deep=True)))
             self.focus_force()
         except Exception:
             pass
@@ -3748,6 +3988,8 @@ Comment=Remote Desktop P2P AutoStart
                         pass
         except Exception:
             pass
+        self.force_repaint(deep=True)
+        self.schedule_session_ui_redraw("restore_window")
         print("[Tray] Main window restored.")
         
 
