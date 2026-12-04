@@ -11,18 +11,6 @@ import base64
 import platform
 import io
 
-try:
-    from core.rust_dev_bridge import bridge as _rust_bridge_host
-except Exception:  # pragma: no cover
-    _rust_bridge_host = None
-
-
-def _rust_base64_encode_host(data: bytes) -> str:
-    if _rust_bridge_host is not None and _rust_bridge_host.available:
-        enc = _rust_bridge_host.base64_encode(data)
-        if enc is not None:
-            return enc
-    return base64.b64encode(data).decode("utf-8")
 import select
 import traceback
 if sys.platform == "win32":
@@ -5015,7 +5003,7 @@ class HostMixin:
                                 chunk_msg = {
                                     "type": "file_chunk",
                                     "name": name,
-                                    "data": _rust_base64_encode_host(chunk)
+                                    "data": base64.b64encode(chunk).decode('utf-8')
                                 }
                                 if not _fm_host_send(c, chunk_msg, pwd):
                                     break
@@ -5098,7 +5086,7 @@ class HostMixin:
                                 chunk_msg = {
                                     "type": "file_chunk",
                                     "name": fname,
-                                    "data": _rust_base64_encode_host(chunk)
+                                    "data": base64.b64encode(chunk).decode('utf-8')
                                 }
                                 if not _fm_host_send(c, chunk_msg, pwd):
                                     break
