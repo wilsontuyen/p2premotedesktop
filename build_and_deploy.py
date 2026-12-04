@@ -3,10 +3,16 @@ import sys
 import subprocess
 import shutil
 import time
+import struct
 
 workspace_dir = os.path.dirname(os.path.abspath(__file__))
 target_dir = r"C:\Program Files (x86)\Easy Remote Desktop"
 log_path = os.path.join(workspace_dir, "build_deploy.log")
+
+RUST_DEV_DIR = os.path.join(workspace_dir, "rust.dev")
+RUST_DLL_X86 = "erd_rs_x86.dll"   # 32-bit
+RUST_DLL_X64 = "erd_rs_x64.dll"   # 64-bit
+
 
 def log(msg):
     timestamp = time.strftime("%Y-%m-%d %H:%M:%S")
@@ -20,6 +26,7 @@ def log(msg):
             f.write(log_line)
     except Exception as e:
         print(f"Failed to write log: {e}")
+
 
 def run_cmd(cmd, cwd=workspace_dir):
     log(f"Running command: {cmd}")
@@ -43,11 +50,81 @@ def run_cmd(cmd, cwd=workspace_dir):
         return False
     return True
 
+
+def build_rust_dll():
+    """Build erd_rs.dll từ rust.dev/ cho cả 2 kiến trúc (i686 Win32 + x86_64 Win64)."""
+    if not os.path.isdir(RUST_DEV_DIR):
+        log("Thư mục rust.dev không tồn tại, bỏ qua build Rust DLL.")
+        return False
+
+    # Kiểm tra cargo có sẵn không
+    if not run_cmd("cargo --version", cwd=RUST_DEV_DIR):
+        log("Cargo không tìm thấy trong PATH, bỏ qua build Rust DLL.")
+        return False
+
+    targets = ["i686-pc-windows-msvc", "x86_64-pc-windows-msvc"]
+    ok = True
+    for target in targets:
+        log(f"=== Build Rust DLL ({target}) ===")
+        cmd = f'cargo build --release --target {target}'
+        if not run_cmd(cmd, cwd=RUST_DEV_DIR):
+            log(f"CẢNH BÁO: Build Rust DLL cho {target} thất bại.")
+            ok = False
+        else:
+            dll_path = os.path.join(RUST_DEV_DIR, "target", target, "release", "erd_rs.dll")
+            if os.path.exists(dll_path):
+                size = os.path.getsize(dll_path)
+                dll_name = _rust_dll_name_for_target(target)
+                log(f"Đã build {dll_name} ({target}): {size / 1024:.1f} KB")
+            else:
+                log(f"CẢNH BÁO: Không tìm thấy file đầu ra {dll_path}")
+                ok = False
+    return ok
+
+
+def _rust_dll_src_for_target(target):
+    # Cargo sinh ra file erd_rs.dll trong mỗi thư mục target/release/ (không đổi tên theo arch).
+    return os.path.join(RUST_DEV_DIR, "target", target, "release", "erd_rs.dll")
+
+
+def _rust_dll_name_for_target(target):
+    # Tên DLL muốn đặt trong app.dist sau khi copy.
+    return RUST_DLL_X64 if target == "x86_64-pc-windows-msvc" else RUST_DLL_X86
+
+
+def copy_rust_dlls_to_dist(app_dist_dir):
+    """
+    Copy Rust DLL(s) vào app.dist để .exe đóng gói có thể load được.
+    - Copy erd_rs_x86.dll (32-bit) và erd_rs_x64.dll (64-bit).
+    - rust_dev_bridge.py sẽ tự chọn DLL khớp với kiến trúc Python đang chạy.
+    """
+    if not os.path.isdir(RUST_DEV_DIR):
+        log("Thư mục rust.dev không tồn tại, bỏ qua copy Rust DLL.")
+        return False
+
+    copied_any = False
+
+    mapping = (
+        ("i686-pc-windows-msvc", RUST_DLL_X86),
+        ("x86_64-pc-windows-msvc", RUST_DLL_X64),
+    )
+    for target, dst_name in mapping:
+        src = _rust_dll_src_for_target(target)
+        if os.path.exists(src):
+            shutil.copy2(src, os.path.join(app_dist_dir, dst_name))
+            log(f"Đã copy {dst_name} ({target}) vào app.dist")
+            copied_any = True
+        else:
+            log(f"CẢNH BÁO: Không tìm thấy {src}")
+
+    return copied_any
+
+
 def verify_project_syntax(ws_dir=workspace_dir, log_fn=log):
     import py_compile
     if log_fn:
         log_fn("Checking Python syntax across official project files before build...")
-    
+
     official_root = [
         "app.py", "host.py", "client.py", "signaling_server.py", "windows_service.py",
         "windows_service_loop.py", "linux_service_loop.py", "clipboard_agent.py",
@@ -55,7 +132,7 @@ def verify_project_syntax(ws_dir=workspace_dir, log_fn=log):
         "host_build_flag.py", "build_and_deploy.py", "build_host.py", "build_quicksupport.py", "build_signaling.py"
     ]
     files_to_check = [os.path.join(ws_dir, f) for f in official_root if os.path.exists(os.path.join(ws_dir, f))]
-    
+
     for sub in ["core", "gui", "os_utils", "utils", "network"]:
         sub_dir = os.path.join(ws_dir, sub)
         if os.path.isdir(sub_dir):
@@ -155,7 +232,7 @@ def verify_project_syntax(ws_dir=workspace_dir, log_fn=log):
             if log_fn:
                 log_fn(f"CRITICAL: {err_msg}")
             errors.append(err_msg)
-            
+
     if errors:
         if log_fn:
             log_fn(f"ABORTING BUILD: Found {len(errors)} syntax error(s). Please fix before building!")
@@ -163,6 +240,7 @@ def verify_project_syntax(ws_dir=workspace_dir, log_fn=log):
     if log_fn:
         log_fn(f"All {len(files_to_check)} official project source files passed syntax check successfully.")
     return True
+
 
 def main():
     if os.path.exists(log_path):
@@ -175,6 +253,13 @@ def main():
     if not verify_project_syntax():
         log("Aborting build due to syntax check failure.")
         return False
+
+    # --- MỚI: Build Rust DLL trước khi build Nuitka ---
+    log("=== BUILD RUST NATIVE DLL (erd_rs.dll) ===")
+    rust_ok = build_rust_dll()
+    if not rust_ok:
+        log("CẢNH BÁO: Rust DLL build không thành công hoàn toàn. App sẽ chạy bằng fallback Python/OpenCV nếu thiếu DLL.")
+
     # Đảm bảo full client build (không phải host-only)
     flag_file = os.path.join(workspace_dir, "host_build_flag.py")
     try:
@@ -187,11 +272,11 @@ def main():
     # Metadata for Anti-Virus (Reduces False Positives)
     company_name = "P2P Remote Desktop"
     version_string = "1.0.0.0"
-    
+
     # Calculate jobs to limit CPU usage to ~80%
     cpu_count = os.cpu_count() or 4
     jobs_limit = max(1, int(cpu_count * 0.8))
-    
+
     # 3. Build Service using Nuitka (standalone)
     log("Building RemoteDesktopService via Nuitka (standalone)...")
     python_path = os.path.join(workspace_dir, ".venv", "Scripts", "python.exe")
@@ -233,11 +318,17 @@ def main():
         log("ERROR: Nuitka build failed. Aborting deployment.")
         return
 
+    # --- MỚI: Copy Rust DLL vào app.dist sau khi Nuitka build xong ---
+    app_dist_dir = os.path.join(workspace_dir, "dist_nuitka", "app.dist")
+    if os.path.isdir(app_dist_dir):
+        log("=== COPY RUST DLL INTO app.dist ===")
+        copy_rust_dlls_to_dist(app_dist_dir)
+    else:
+        log("CẢNH BÁO: app.dist không tồn tại, không thể copy Rust DLL vào dist.")
 
     # 5. Post-build renaming and asset preparation
     log("Preparing build outputs...")
-    app_dist_dir = os.path.join(workspace_dir, "dist_nuitka", "app.dist")
-    
+
     # Rename app.exe -> RemoteDesktopP2P.exe
     old_exe = os.path.join(app_dist_dir, "app.exe")
     new_exe = os.path.join(app_dist_dir, "RemoteDesktopP2P.exe")
@@ -252,7 +343,7 @@ def main():
         except Exception as e:
             log(f"Failed to rename app.exe: {e}")
             return
-            
+
     # Chỉ lấy service exe + file runtime còn thiếu — không đè cả cây standalone (tránh phình / ghi đè DLL).
     if not merge_full_service(app_dist_dir):
         log("ERROR: Compiled RemoteDesktopService standalone directory not found!")
@@ -453,6 +544,7 @@ def shorten_openblas_dll(app_dist_dir):
         os.rename(long_path, dest)
     log(f"Renamed {long_name} -> {short_name} (patched {patched} files).")
 
+
 def find_editbin():
     import glob
     patterns = [
@@ -587,6 +679,7 @@ def try_authenticode_sign(exe_path):
             log(f"Đã ký Authenticode: {exe_path}")
             return
     log("Không ký được (chưa có chứng chỉ code signing hoặc file đang bận). Gửi Microsoft WDSI nếu Defender cảnh báo.")
+
 
 if __name__ == "__main__":
     main()

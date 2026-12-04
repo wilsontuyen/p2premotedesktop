@@ -12,6 +12,20 @@ from ctypes import wintypes
 from typing import Any, Callable
 
 try:
+    from core.rust_dev_bridge import bridge as _rust_bridge
+except Exception:  # pragma: no cover
+    _rust_bridge = None
+
+
+def _rust_base64_encode(data: bytes) -> str:
+    """Base64-encode via Rust (erd_rs.dll), fallback to Python stdlib."""
+    if _rust_bridge is not None and _rust_bridge.available:
+        enc = _rust_bridge.base64_encode(data)
+        if enc is not None:
+            return enc
+    return base64.b64encode(data).decode("utf-8")
+
+try:
     import win32file
     import win32pipe
     import win32event
@@ -1435,7 +1449,7 @@ class FileCopyHostMixin:
                                 break
                                 
                             chunk_offset = file_sent_bytes
-                            b64 = base64.b64encode(chunk_data).decode('utf-8')
+                            b64 = _rust_base64_encode(chunk_data)
                             if not self._send_file_msg(sock, json.dumps(self._attach_xfer_id({
                                 "type": "file_chunk", "name": filename, "data": b64, "offset": chunk_offset
                             }, my_id, paste_id)).encode('utf-8'), my_id):

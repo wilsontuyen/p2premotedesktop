@@ -10,6 +10,19 @@ import struct
 import base64
 import platform
 import io
+
+try:
+    from core.rust_dev_bridge import bridge as _rust_bridge_host
+except Exception:  # pragma: no cover
+    _rust_bridge_host = None
+
+
+def _rust_base64_encode_host(data: bytes) -> str:
+    if _rust_bridge_host is not None and _rust_bridge_host.available:
+        enc = _rust_bridge_host.base64_encode(data)
+        if enc is not None:
+            return enc
+    return base64.b64encode(data).decode("utf-8")
 import select
 import traceback
 if sys.platform == "win32":
@@ -4480,40 +4493,28 @@ class HostMixin:
                                             changed_count = cv2.countNonZero(mask)
 
                                             if changed_count > 0 and changed_count < dirty_area * 0.5:
-                                                # Encode as: bbox + mask(RLE) + pixel values
-                                                # RLE encode mask
-                                                mask_flat = mask.flatten()
-                                                rle_data = []
-                                                count = 1
-                                                for i in range(1, len(mask_flat)):
-                                                    if mask_flat[i] == mask_flat[i-1] and count < 255:
-                                                        count += 1
-                                                    else:
-                                                        rle_data.extend([count, mask_flat[i-1]])
-                                                        count = 1
-                                                rle_data.extend([count, mask_flat[-1]])
+                                                # Encode as: bbox + mask(RLE) + pixel values (Rust native via ctypes)
+                                                try:
+                                                    from core.rust_dev_bridge import bridge as _rust_bridge
+                                                    _rust_delta = _rust_bridge.encode_delta(
+                                                        curr_region.tobytes(), prev_region.tobytes(), w, h
+                                                    )
+                                                except Exception:
+                                                    _rust_delta = None
+                                                if _rust_delta is not None and len(_rust_delta) >= 16:
+                                                    delta_data = _rust_delta
+                                                    # Send as binary_delta type
+                                                    delta_meta = {"type": "binary_delta", "bbox": diff_bbox, "fw": int(frame_w_cur), "fh": int(frame_h_cur)}
+                                                    if not send_msg(conn, json.dumps(delta_meta).encode('utf-8'), password):
+                                                        client_state["running"] = False
+                                                        break
+                                                    if not send_msg(conn, delta_data, password):
+                                                        client_state["running"] = False
+                                                        break
 
-                                                # Get changed pixel values (only where mask > 0)
-                                                changed_pixels = curr_region[mask > 0]
-
-                                                # Build binary delta packet
-                                                import struct
-                                                delta_header = struct.pack('>IIII',
-                                                    diff_bbox[0], diff_bbox[1], box_w, box_h)
-                                                delta_data = delta_header + bytes(rle_data) + changed_pixels.tobytes()
-
-                                                # Send as binary_delta type
-                                                delta_meta = {"type": "binary_delta", "bbox": diff_bbox, "fw": int(frame_w_cur), "fh": int(frame_h_cur)}
-                                                if not send_msg(conn, json.dumps(delta_meta).encode('utf-8'), password):
-                                                    client_state["running"] = False
-                                                    break
-                                                if not send_msg(conn, delta_data, password):
-                                                    client_state["running"] = False
-                                                    break
-
-                                                # Update prev_sent_img with the changed region
-                                                client_state["prev_sent_img"] = frame_bgr.copy()
-                                                continue  # Skip JPEG encoding
+                                                    # Update prev_sent_img with the changed region
+                                                    client_state["prev_sent_img"] = frame_bgr.copy()
+                                                    continue  # Skip JPEG encoding
 
                                 # Normal partial frame (JPEG)
                                 if dirty_area < frame_area * 0.7:
@@ -5014,7 +5015,7 @@ class HostMixin:
                                 chunk_msg = {
                                     "type": "file_chunk",
                                     "name": name,
-                                    "data": base64.b64encode(chunk).decode('utf-8')
+                                    "data": _rust_base64_encode_host(chunk)
                                 }
                                 if not _fm_host_send(c, chunk_msg, pwd):
                                     break
@@ -5097,7 +5098,7 @@ class HostMixin:
                                 chunk_msg = {
                                     "type": "file_chunk",
                                     "name": fname,
-                                    "data": base64.b64encode(chunk).decode('utf-8')
+                                    "data": _rust_base64_encode_host(chunk)
                                 }
                                 if not _fm_host_send(c, chunk_msg, pwd):
                                     break

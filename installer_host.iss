@@ -59,6 +59,8 @@ Source: "redist\Windows6.1-KB3063858-x86.msu"; DestDir: "{tmp}"; Check: IsWin7_3
 Source: "redist\Windows6.1-KB3063858-x64.msu"; DestDir: "{tmp}"; Check: IsWin7_64_NeedKB; Flags: deleteafterinstall
 Source: "redist\vc_redist.x86.exe"; DestDir: "{tmp}"; Check: NeedsVCRedist; Flags: deleteafterinstall
 Source: "dist_nuitka_host\app.dist\*"; DestDir: "{app}"; Excludes: "Data\*,saved_computers.xml,lan_peers.json,config.json,app.ini,window_config.json,custom_ip_range.json,session_pass.txt,host_hwid.txt,fm_config.json,install.bat,uninstall.bat,*.log"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist_nuitka_host\app.dist\erd_rs_x86.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "dist_nuitka_host\app.dist\erd_rs_x64.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "disclaimer_vi.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "disclaimer_en.txt"; DestDir: "{app}"; Flags: ignoreversion
 

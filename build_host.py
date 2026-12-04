@@ -5,7 +5,7 @@ import shutil
 import time
 import glob
 
-from build_and_deploy import compile_inno_installer, enable_large_address_aware, log, run_cmd, shorten_openblas_dll, try_authenticode_sign, verify_project_syntax
+from build_and_deploy import (build_rust_dll, compile_inno_installer, copy_rust_dlls_to_dist, enable_large_address_aware, log, run_cmd, shorten_openblas_dll, try_authenticode_sign, verify_project_syntax)
 
 workspace_dir = os.path.dirname(os.path.abspath(__file__))
 output_dir = os.path.join(workspace_dir, "dist_nuitka_host")
@@ -174,6 +174,13 @@ def main():
         log("Aborting Host build due to syntax check failure.")
         show_build_done_popup(False, "Phát hiện lỗi cú pháp mã nguồn. Đã hủy tiến trình build.")
         return 1
+
+    # --- MỚI: Build Rust DLL trước khi build Nuitka ---
+    log("=== BUILD RUST NATIVE DLL (erd_rs.dll) ===")
+    rust_ok = build_rust_dll()
+    if not rust_ok:
+        log("CẢNH BÁO: Rust DLL build không thành công hoàn toàn. Host sẽ chạy bằng fallback Python/OpenCV nếu thiếu DLL.")
+
     # Không tắt Host đang chạy — build ra dist riêng.
 
     company_name = "P2P Remote Desktop"
@@ -260,6 +267,14 @@ def main():
         remove_host_flag()
 
     app_dist_dir = os.path.join(output_dir, "app.dist")
+
+    # --- MỚI: Copy Rust DLL vào Host app.dist sau khi Nuitka build xong ---
+    if os.path.isdir(app_dist_dir):
+        log("=== COPY RUST DLL INTO Host app.dist ===")
+        copy_rust_dlls_to_dist(app_dist_dir)
+    else:
+        log("CẢNH BÁO: Host app.dist không tồn tại, không thể copy Rust DLL vào dist.")
+
     old_exe = os.path.join(app_dist_dir, "app.exe")
     new_exe = os.path.join(app_dist_dir, "RemoteDesktopHost.exe")
     if not os.path.exists(old_exe):

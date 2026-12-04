@@ -940,7 +940,6 @@ def client_receiver_thread(sock, password):
                 continue
 
 
-            import io
             try:
                 # Fast JPEG decode using OpenCV (SIMD SSE2 optimized, zero-copy)
                 import numpy as np
@@ -992,31 +991,20 @@ def client_receiver_thread(sock, password):
                                     bx, by, bw, bh = hdr
                                     if bx == x and by == y and bw == w and bh == h:
                                         data = msg[16:]
-                                        # Decode RLE mask (count, value pairs)
-                                        mask_flat = []
-                                        i = 0
-                                        expected_mask_size = w * h
-                                        while i < len(data) - 1 and len(mask_flat) < expected_mask_size:
-                                            count = data[i]
-                                            val = data[i + 1]
-                                            mask_flat.extend([val] * count)
-                                            i += 2
-                                        if len(mask_flat) == expected_mask_size:
-                                            mask = np.array(mask_flat, dtype=np.uint8).reshape((h, w))
-                                            # Remaining data is BGR pixel values for mask > 0 pixels
-                                            pixel_data = data[i:]
-                                            pixel_count = np.count_nonzero(mask)
-                                            expected_pixel_bytes = pixel_count * 3
-                                            if len(pixel_data) >= expected_pixel_bytes:
-                                                pixels = np.frombuffer(pixel_data[:expected_pixel_bytes], dtype=np.uint8).reshape((pixel_count, 3))
-                                                # Apply to frame
-                                                frame_arr = np.array(client_latest_frame)  # RGB
-                                                # Convert mask indices to frame coordinates
-                                                yy, xx = np.where(mask > 0)
-                                                if len(yy) == len(pixels):
-                                                    # frame_arr is RGB, pixels are BGR from host
-                                                    frame_arr[yy + y, xx + x] = pixels[:, ::-1]  # BGR->RGB
-                                                    client_latest_frame = Image.fromarray(frame_arr)
+                                        # Decode binary delta via Rust native (ctypes)
+                                        try:
+                                            from core.rust_dev_bridge import bridge as _rust_bridge
+                                            prev_frame = np.array(client_latest_frame)  # RGB
+                                            # Rust works in BGR bytes; full-frame dims are fw x fh
+                                            prev_bgr = prev_frame[:, :, ::-1].tobytes()
+                                            dec_bgr = _rust_bridge.decode_delta(data, prev_bgr, fw, fh)
+                                            if dec_bgr is not None:
+                                                dec_frame = np.frombuffer(dec_bgr, dtype=np.uint8).reshape((fh, fw, 3))
+                                                # Convert BGR back to RGB for PIL
+                                                dec_rgb = dec_frame[:, :, ::-1]
+                                                client_latest_frame = Image.fromarray(dec_rgb)
+                                        except Exception as re:
+                                            print(f"[Client] Rust binary delta decode error: {re}")
                         except Exception as e:
                             print(f"[Client] Binary delta decode error: {e}")
                         client_pending_binary_delta = None

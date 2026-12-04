@@ -8,6 +8,19 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from gui.components import ProgressDialog
 
+try:
+    from core.rust_dev_bridge import bridge as _rust_bridge_fm
+except Exception:  # pragma: no cover
+    _rust_bridge_fm = None
+
+
+def _rust_base64_encode_fm(data: bytes) -> str:
+    if _rust_bridge_fm is not None and _rust_bridge_fm.available:
+        enc = _rust_bridge_fm.base64_encode(data)
+        if enc is not None:
+            return enc
+    return base64.b64encode(data).decode("utf-8")
+
 def _safe_winfo_exists(w):
     if w is None:
         return False
@@ -1907,7 +1920,7 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
                                 if send_fn({
                                     "type": "file_chunk",
                                     "name": file_name,
-                                    "data": base64.b64encode(chunk).decode('utf-8')
+                                    "data": _rust_base64_encode_fm(chunk)
                                 }) is False:
                                     st.is_cancelled = True
                                     break
