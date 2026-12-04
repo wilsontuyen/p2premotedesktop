@@ -4318,14 +4318,18 @@ class HostMixin:
                                         break
                             
                             encode_param = [int(cv2.IMWRITE_JPEG_QUALITY), int(quality)]
-                            if (not _legacy_host) and hasattr(cv2, "IMWRITE_JPEG_OPTIMIZE"):
+                            # Luôn bật JPEG_OPTIMIZE (Huffman table tối ưu) - giảm 5-10% size, 0 overhead CPU
+                            if hasattr(cv2, "IMWRITE_JPEG_OPTIMIZE"):
                                 encode_param.extend([int(cv2.IMWRITE_JPEG_OPTIMIZE), 1])
-                            if q_mode == "speed":
-                                # Chế độ Tốc độ: dùng Chroma 4:2:0 để giảm ~3-4 lần dung lượng gói tin và tải CPU
+
+                            # Chroma subsampling: 4:2:0 cho máy yếu/legacy, 4:4:4 chỉ khi quality cao VÀ máy mạnh
+                            use_420 = _legacy_host or q_mode == "speed" or net_class == "low"
+                            if use_420:
+                                # 4:2:0: Giảm 30-40% bandwidth, decode nhanh hơn trên CPU cũ
                                 if hasattr(cv2, "IMWRITE_JPEG_SAMPLING_FACTOR") and hasattr(cv2, "IMWRITE_JPEG_SAMPLING_FACTOR_420"):
                                     encode_param.extend([int(cv2.IMWRITE_JPEG_SAMPLING_FACTOR), int(cv2.IMWRITE_JPEG_SAMPLING_FACTOR_420)])
                             else:
-                                # 4:4:4 giữ sắc độ chữ và icon (cả Win 7, Win 10, Win 11), tránh lem màu/vỡ viền
+                                # 4:4:4: Chỉ dùng khi quality >= 75 VÀ không phải legacy VÀ mạng tốt
                                 _jpeg_444_min = 75
                                 if quality >= _jpeg_444_min and hasattr(cv2, "IMWRITE_JPEG_SAMPLING_FACTOR") and hasattr(cv2, "IMWRITE_JPEG_SAMPLING_FACTOR_444"):
                                     encode_param.extend([int(cv2.IMWRITE_JPEG_SAMPLING_FACTOR), int(cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444)])
@@ -4370,8 +4374,8 @@ class HostMixin:
                                     quality = min(75, max(65, int(quality)))
                                 dyn_scale = -1.0
                             elif ema > 0.35:
-                                # Mạng chậm: Chỉ giảm chất lượng ảnh, không bóp xuống dưới 65 để giữ chữ nét
-                                floor_drop = 65
+                                # Mạng chậm: Chỉ giảm chất lượng ảnh, không bóp xuống dưới 70 (legacy) / 65 (modern) để giữ chữ nét
+                                floor_drop = 70 if _legacy_host else 65
                                 quality = max(floor_drop, quality - 5)
                                 sleep_time = min(0.3, sleep_time + 0.05)
                                 if ema > 0.6 and dyn_scale >= 0:

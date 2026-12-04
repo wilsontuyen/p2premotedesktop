@@ -935,9 +935,15 @@ def client_receiver_thread(sock, password):
 
             import io
             try:
-                pil_img = Image.open(io.BytesIO(msg))
-                pil_img.load()  # Force decode in receiver thread
-                pil_img = _pil_to_rgb(pil_img)
+                # Fast JPEG decode using OpenCV (SIMD SSE2 optimized, zero-copy)
+                import numpy as np
+                import cv2
+                arr = np.frombuffer(msg, dtype=np.uint8)
+                cv_img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+                if cv_img is None:
+                    raise ValueError("cv2.imdecode returned None")
+                # Convert BGR (OpenCV) -> RGB (PIL) via zero-copy view
+                pil_img = Image.fromarray(cv_img[:, :, ::-1])
                 if (
                     client_pending_bbox is None
                     and not bool(globals().get('client_host_is_android', False))
