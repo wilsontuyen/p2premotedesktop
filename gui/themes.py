@@ -38,6 +38,7 @@ SUPPORTED_THEMES = (
     "dark",
     "gray",
     "pink",
+    "purple",
     "crystal",
     "orange",
     "red",
@@ -319,6 +320,24 @@ def get_theme_palette(theme_name):
             "btn_cancel_fg": "#FF69B4",
             "group_open_bg": "#FFCCE6",
             "group_open_fg": "#880E4F",
+        }
+    elif theme_name == "purple":
+        # Lavender blossoms, ivory pages and muted blue from the reference.
+        return {
+            "bg_color": "#EDE5F4",
+            "card_color": "#FBF7FD",
+            "text_white": "#4F2B65",
+            "text_gray": "#796386",
+            "btn_color": "#8447A3",
+            "btn_hover": "#6D358C",
+            "entry_bg": "#F0E4F7",
+            "entry_fg": "#46245E",
+            "divider_color": "#D9BFE7",
+            "btn_cancel_bg": "#E7D8EF",
+            "btn_cancel_fg": "#5C3A70",
+            "group_open_bg": "#DFC6EC",
+            "group_open_fg": "#59306F",
+            "status_ok_fg": "#397061",
         }
     elif theme_name == "crystal":
         return {

@@ -82,7 +82,7 @@ def _blit_pil_to_screen(screen, pil_img, window_w, window_h):
 
 def _draw_monitor_toggle_btn(screen, rect, is_on, is_hover, btn_border_color, pygame_theme="dark"):
     import pygame
-    is_light_ui = pygame_theme in ("light", "pink", "crystal", "orange", "red")
+    is_light_ui = pygame_theme in ("light", "pink", "purple", "crystal", "orange", "red")
     if is_on:
         bg_color = (0, 176, 198) if is_hover else (0, 142, 165)
         border_col = (255, 255, 255)
@@ -310,6 +310,13 @@ def _draw_network_speed_test_card(screen, cx, cy, window_w, window_h, pygame_the
             lbl_col = (196, 181, 253)
             val_col = (255, 255, 255)
             div_col = (91, 33, 182)
+        elif pygame_theme == "purple":
+            card_bg = (251, 247, 253)
+            card_border = (217, 191, 231)
+            text_title = (132, 71, 163)
+            lbl_col = (121, 99, 134)
+            val_col = (79, 43, 101)
+            div_col = (231, 216, 239)
         elif pygame_theme == "mocha":
             card_bg = (24, 24, 37)
             card_border = (69, 71, 90)
@@ -2525,6 +2532,8 @@ def run_client_viewer_loop(sock, host_w, host_h, computer_name="", is_domain=Fal
                             screen.fill((6, 7, 24))
                         elif pygame_theme == "cyber":
                             screen.fill((18, 5, 56))
+                        elif pygame_theme == "purple":
+                            screen.fill((237, 229, 244))
                         elif pygame_theme == "mocha":
                             screen.fill((30, 30, 46))
                         else:
@@ -2639,6 +2648,8 @@ def run_client_viewer_loop(sock, host_w, host_h, computer_name="", is_domain=Fal
                         btn_border_color = (139, 92, 246)
                     elif pygame_theme == "cyber":
                         btn_border_color = (226, 145, 250)
+                    elif pygame_theme == "purple":
+                        btn_border_color = (132, 71, 163)
                     elif pygame_theme == "mocha":
                         btn_border_color = (203, 166, 247)
                     else:
@@ -2695,6 +2706,11 @@ def run_client_viewer_loop(sock, host_w, host_h, computer_name="", is_domain=Fal
                             file_bg_color = (76, 6, 168) if file_is_hover else (41, 11, 101)
                             cad_text_color = (159, 239, 0)
                             file_text_color = (159, 239, 0)
+                        elif pygame_theme == "purple":
+                            cad_bg_color = (223, 198, 236) if cad_is_hover else (240, 228, 247)
+                            file_bg_color = (223, 198, 236) if file_is_hover else (240, 228, 247)
+                            cad_text_color = (79, 43, 101)
+                            file_text_color = (79, 43, 101)
                         elif pygame_theme == "mocha":
                             cad_bg_color = (69, 71, 90) if cad_is_hover else (49, 50, 68)
                             file_bg_color = (69, 71, 90) if file_is_hover else (49, 50, 68)
@@ -2720,7 +2736,7 @@ def run_client_viewer_loop(sock, host_w, host_h, computer_name="", is_domain=Fal
                             
                             # Nền nút hình chữ nhật xám giống nút quay video
                             power_bg_color = (80, 80, 80) if power_is_hover else (50, 50, 50)
-                            if pygame_theme in ["light", "crystal", "orange", "red"]:
+                            if pygame_theme in ["light", "purple", "crystal", "orange", "red"]:
                                 power_bg_color = (220, 220, 235) if power_is_hover else (245, 245, 255)
                             pygame.draw.rect(screen, power_bg_color, power_btn_rect, border_radius=4)
                             pygame.draw.rect(screen, btn_border_color, power_btn_rect, width=1, border_radius=4)
@@ -2766,7 +2782,7 @@ def run_client_viewer_loop(sock, host_w, host_h, computer_name="", is_domain=Fal
                     # Record button (Red circle)
                     state = globals().get('viewer_record_state', {'is_recording': False, 'writer': None})
                     rec_bg_color = (80, 80, 80) if rec_is_hover else (50, 50, 50)
-                    if pygame_theme in ["light", "crystal", "orange", "red"]:
+                    if pygame_theme in ["light", "purple", "crystal", "orange", "red"]:
                         rec_bg_color = (220, 220, 235) if rec_is_hover else (245, 245, 255)
                     
                     pygame.draw.rect(screen, rec_bg_color, rec_btn_rect, border_radius=4)
@@ -2836,6 +2852,10 @@ def run_client_viewer_loop(sock, host_w, host_h, computer_name="", is_domain=Fal
                         fold_border = (226, 145, 250)
                         fold_bg = (76, 6, 168) if fold_is_hover else (41, 11, 101)
                         fold_fg = (159, 239, 0)
+                    elif pygame_theme == "purple":
+                        fold_border = (132, 71, 163)
+                        fold_bg = (223, 198, 236) if fold_is_hover else (240, 228, 247)
+                        fold_fg = (79, 43, 101)
                     elif pygame_theme == "mocha":
                         fold_border = (203, 166, 247)
                         fold_bg = (69, 71, 90) if fold_is_hover else (49, 50, 68)

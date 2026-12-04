@@ -28,6 +28,7 @@ except Exception:
 _DPI_DEACTIVATED = False
 _LINUX_SHAPES_VERIFIED = False
 _ICON_CACHE = {}
+_PURPLE_BUTTON_STOPS = ("#9659B4", "#8447A3", "#71368F")
 _LINUX_BUTTON_EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0E\uFE0F\u200D\u20E3]")
 _LINUX_BUTTON_SYMBOLS = str.maketrans({
     "🔄": "↻", "📋": "▣", "📁": "≡", "📡": "⌂", "➕": "+", "❌": "x",
@@ -922,6 +923,9 @@ def make_ctk_card(parent, app=None, fg_color=None, corner_radius=14, border_widt
             col = "#181825"
             border_width = 1
             border_color = "#45475A"
+        elif tname == "purple":
+            border_width = 1
+            border_color = _pal["divider_color"]
     if not CTK_AVAILABLE:
         tk_bg = getattr(owner, "bg_color", "#1E1E24") if col == "transparent" else col
         tk_kw = {"bg": tk_bg, "bd": 0, "relief": tk.FLAT}
@@ -990,10 +994,12 @@ def make_ctk_button(parent, text, command=None, app=None, fg=None, hover=None, t
 
     if CTK_AVAILABLE and (
         gradient_stops is not None
-        or (tname in ("neon", "space", "cyber") and (fg is None or fg == getattr(owner, "btn_color", None)))
+        or (tname in ("neon", "space", "cyber", "purple") and (fg is None or fg == getattr(owner, "btn_color", None)))
     ):
         if gradient_stops is not None:
             stops = gradient_stops
+        elif tname == "purple":
+            stops = _PURPLE_BUTTON_STOPS
         elif tname == "space":
             stops = ("#38BDF8", "#4F46E5", "#A855F7")
         elif tname == "cyber":
@@ -1183,7 +1189,7 @@ def make_ctk_checkbox(parent, text, variable=None, command=None, app=None, font_
     )
 
 
-def _make_top_banner_header(card_frame, text, banner_bg, text_col, font_obj, height=42, corner_radius=14):
+def _make_top_banner_header(card_frame, text, banner_bg, text_col, font_obj, height=42, corner_radius=14, floral=False):
     """Dải tiêu đề phủ kín đầu card (bo 2 góc trên, phẳng cạnh dưới) theo phong cách Mocha."""
     banner = CFrame(card_frame, fg_color=banner_bg, corner_radius=corner_radius, height=height, border_width=0)
     banner.pack(fill=tk.X, padx=2, pady=(2, 6))
@@ -1191,14 +1197,36 @@ def _make_top_banner_header(card_frame, text, banner_bg, text_col, font_obj, hei
     flat_bottom = CFrame(banner, fg_color=banner_bg, corner_radius=0, height=max(12, corner_radius), border_width=0)
     flat_bottom.place(relx=0.0, rely=1.0, anchor="sw", relwidth=1.0)
     lbl = CLabel(banner, text=text, font=font_obj, text_color=text_col, fg_color=banner_bg)
-    lbl.pack(expand=True, fill=tk.BOTH, padx=8)
+    lbl.pack(expand=True, fill=tk.BOTH, padx=36 if floral else 8)
     lbl.lift()
+    if floral:
+        # Draw petals as shapes, avoiding Linux's native colour-emoji fonts.
+        scale = ctk.ScalingTracker.get_widget_scaling(banner)
+        size = int(round(24 * scale))
+        flower = tk.Canvas(banner, width=size, height=size, bg=banner_bg,
+                           bd=0, highlightthickness=0, takefocus=0)
+        flower.place(x=int(round(10 * scale)), rely=0.5, anchor="w")
+        for x, y in ((12, 5), (19, 10), (16, 18), (7, 18), (4, 10)):
+            flower.create_oval((x - 4) * scale, (y - 4) * scale,
+                               (x + 4) * scale, (y + 4) * scale,
+                               fill="#CDA4E0", outline="")
+        flower.create_oval(9 * scale, 9 * scale, 15 * scale, 15 * scale,
+                           fill="#FFF0C4", outline="")
     return banner
 
 
 def make_ctk_dialog_header(card_frame, text, app=None, variant="peach", font_size=15, pady=(14, 6), padx=16):
     """Tiêu đề hộp thoại đồng bộ giao diện: dải màu Pastel phủ đầu thẻ cho Mocha, chữ Neon rực rỡ cho Neon."""
     tname, _pal, owner = _resolve_ctk_theme(app, card_frame)
+    if CTK_AVAILABLE and tname == "purple":
+        banner_map = {
+            "peach": "#E8D4EE", "sky": "#DCEAF0", "mauve": "#DFC6EC",
+            "danger": "#F3D8E2", "green": "#DCECE5",
+        }
+        return _make_top_banner_header(
+            card_frame, text, banner_map.get(variant, "#DFC6EC"), _pal["text_white"],
+            ctk_font(font_size, "bold"), height=40, corner_radius=13, floral=True,
+        )
     if CTK_AVAILABLE and tname == "mocha":
         banner_map = {
             "peach": "#FAB387",
@@ -1257,6 +1285,7 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
     is_space = (theme_name == "space")
     is_cyber = (theme_name == "cyber")
     is_mocha = (theme_name == "mocha")
+    is_purple = (theme_name == "purple")
 
     card = self.card_color
     div_col = getattr(self, "divider_color", "#3A3A4A")
@@ -1269,8 +1298,21 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
     def btn(parent, text, command, fg=None, hover=None, text_color=None, width=0, height=34, font=None, **kw):
         use_fg = fg or accent
         use_hover = hover or (accent_h if use_fg == accent else use_fg)
+        if is_purple and fg == purple:
+            use_fg, use_hover, text_color = "#E7D8EF", "#DAC3E6", txt
+            kw.setdefault("border_width", 1)
+            kw.setdefault("border_color", div_col)
+        elif is_purple and fg == "#007ACC":
+            use_fg, use_hover = "#456D7F", "#355A6A"
         if text_color is None:
             text_color = "#11111B" if _is_light(use_fg) else "#FFFFFF"
+        if is_purple and (fg is None or fg == accent):
+            return GradientPillButton(
+                parent, text=text, command=command, stops=_PURPLE_BUTTON_STOPS,
+                text_color=text_color, parent_bg=_resolve_solid_parent_bg(parent, card),
+                width=width, height=height, corner_radius=10,
+                font=font or F(13, "bold"), focus_border=focus_border,
+            )
         return KbButton(
             parent, text=text, command=command, width=width, height=height,
             corner_radius=10, fg_color=use_fg, hover_color=use_hover,
@@ -1290,7 +1332,7 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
     status_bar = CFrame(self, fg_color=status_bg, corner_radius=0, height=28)
     status_bar.pack(side=tk.BOTTOM, fill=tk.X)
     self.lbl_status = CLabel(status_bar, textvariable=self.status_var, font=F(11, slant="italic"),
-                             text_color="#8A8A9A", anchor="w")
+                             text_color=txt_gray if is_purple else "#8A8A9A", anchor="w")
     self.lbl_status.pack(fill=tk.X, padx=14, pady=3)
 
     # ---- Container 2 card ----
@@ -1370,7 +1412,9 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
         return b
 
     # ======== LEFT: CHO PHÉP ĐIỀU KHIỂN ========
-    if is_mocha:
+    if is_purple:
+        _make_top_banner_header(left, _("CHO PHÉP ĐIỀU KHIỂN"), "#E5D0EF", txt, F(15, "bold"), height=42, corner_radius=14, floral=True)
+    elif is_mocha:
         _make_top_banner_header(left, _("CHO PHÉP ĐIỀU KHIỂN"), "#FAB387", "#11111B", F(15, "bold"), height=42, corner_radius=14)
     elif is_neon:
         CLabel(left, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color="#FF4D99",
@@ -1490,13 +1534,17 @@ def build_main_window_ctk(self, E, app_font, menu_ready=True):
         copy_all_btn.pack(side=tk.TOP, padx=18, fill=tk.X, pady=(4, 0))
 
     fp_col = "#39FF6A" if is_neon else ("#67E8F9" if is_space else ("#9FEF00" if is_cyber else ("#A6E3A1" if is_mocha else "#2ECC71")))
+    if is_purple:
+        fp_col = "#397061"
     self.fixed_pass_indicator = CLabel(left, text="", font=F(11, slant="italic"), text_color=fp_col,
                                        anchor="w", height=38)
     self.fixed_pass_indicator.pack(side=tk.TOP, anchor=tk.W, padx=20, pady=(8, 0))
     self.update_fixed_password_indicator()
 
     # ======== RIGHT: ĐIỀU KHIỂN ĐỐI TÁC ========
-    if is_mocha:
+    if is_purple:
+        _make_top_banner_header(right, _("ĐIỀU KHIỂN ĐỐI TÁC"), "#DCEAF0", txt, F(15, "bold"), height=42, corner_radius=14, floral=True)
+    elif is_mocha:
         _make_top_banner_header(right, _("ĐIỀU KHIỂN ĐỐI TÁC"), "#89DCEB", "#11111B", F(15, "bold"), height=42, corner_radius=14)
     elif is_neon:
         CLabel(right, text=_("ĐIỀU KHIỂN ĐỐI TÁC"), font=F(15, "bold"), text_color="#00F0FF",
@@ -1678,6 +1726,7 @@ def build_host_window_ctk(self, E, app_font):
     is_space = (theme_name == "space")
     is_cyber = (theme_name == "cyber")
     is_mocha = (theme_name == "mocha")
+    is_purple = (theme_name == "purple")
 
     card = self.card_color
     div_col = getattr(self, "divider_color", "#3A3A4A")
@@ -1690,8 +1739,21 @@ def build_host_window_ctk(self, E, app_font):
     def btn(parent, text, command, fg=None, hover=None, text_color=None, width=0, height=34, font=None, **kw):
         use_fg = fg or accent
         use_hover = hover or (accent_h if use_fg == accent else use_fg)
+        if is_purple and fg == purple:
+            use_fg, use_hover, text_color = "#E7D8EF", "#DAC3E6", txt
+            kw.setdefault("border_width", 1)
+            kw.setdefault("border_color", div_col)
+        elif is_purple and fg == "#007ACC":
+            use_fg, use_hover = "#456D7F", "#355A6A"
         if text_color is None:
             text_color = "#11111B" if _is_light(use_fg) else "#FFFFFF"
+        if is_purple and (fg is None or fg == accent):
+            return GradientPillButton(
+                parent, text=text, command=command, stops=_PURPLE_BUTTON_STOPS,
+                text_color=text_color, parent_bg=_resolve_solid_parent_bg(parent, card),
+                width=width, height=height, corner_radius=10,
+                font=font or F(13, "bold"), focus_border=focus_border,
+            )
         return KbButton(
             parent, text=text, command=command, width=width, height=height,
             corner_radius=10, fg_color=use_fg, hover_color=use_hover,
@@ -1705,7 +1767,7 @@ def build_host_window_ctk(self, E, app_font):
     self.lbl_status_dot = CLabel(status_bar, text="●", font=F(13, "bold"), text_color="#F39C12")
     self.lbl_status_dot.pack(side=tk.LEFT, padx=(12, 5), pady=2)
     self.lbl_status = CLabel(status_bar, textvariable=self.status_var, font=F(11, slant="italic"),
-                             text_color="#8A8A9A", anchor="w")
+                             text_color=txt_gray if is_purple else "#8A8A9A", anchor="w")
     self.lbl_status.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 12), pady=2)
 
     # ---- Header ----
@@ -1743,9 +1805,10 @@ def build_host_window_ctk(self, E, app_font):
         halo.pack(fill=tk.X, expand=False, padx=18, pady=(0, 10))
         panel = CFrame(halo, fg_color=panel_bg, corner_radius=10, border_width=2, border_color="#E291FA")
         panel.pack(fill=tk.X, expand=True, padx=3, pady=3)
-    elif is_mocha:
+    elif is_mocha or is_purple:
         panel_bg = card
-        panel = CFrame(self, fg_color=card, corner_radius=16, border_width=1, border_color="#45475A")
+        panel = CFrame(self, fg_color=card, corner_radius=16, border_width=1,
+                       border_color=div_col if is_purple else "#45475A")
         panel.pack(fill=tk.X, expand=False, padx=18, pady=(0, 10))
     else:
         panel_bg = card
@@ -1753,7 +1816,9 @@ def build_host_window_ctk(self, E, app_font):
         panel.pack(fill=tk.X, expand=False, padx=18, pady=(0, 10))
     self._left_panel = panel
 
-    if is_mocha:
+    if is_purple:
+        _make_top_banner_header(panel, _("CHO PHÉP ĐIỀU KHIỂN"), "#E5D0EF", txt, F(15, "bold"), height=42, corner_radius=14, floral=True)
+    elif is_mocha:
         _make_top_banner_header(panel, _("CHO PHÉP ĐIỀU KHIỂN"), "#FAB387", "#11111B", F(15, "bold"), height=42, corner_radius=14)
     elif is_neon:
         CLabel(panel, text=_("CHO PHÉP ĐIỀU KHIỂN"), font=F(15, "bold"), text_color="#FF4D99",
@@ -1843,6 +1908,8 @@ def build_host_window_ctk(self, E, app_font):
     self.my_pass_label.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(12, 0))
 
     fp_col = "#39FF6A" if is_neon else ("#67E8F9" if is_space else ("#9FEF00" if is_cyber else ("#A6E3A1" if is_mocha else "#2ECC71")))
+    if is_purple:
+        fp_col = "#397061"
     self.fixed_pass_indicator = CLabel(panel, text="", font=F(11, slant="italic"), text_color=fp_col, anchor="w")
     if not is_qs:
         self.fixed_pass_indicator.pack(fill=tk.X, anchor=tk.W, padx=18, pady=(0, 2))

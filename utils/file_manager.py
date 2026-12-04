@@ -434,6 +434,11 @@ def open_transfer_window(computer_name, is_android, send_event, host_hwnd=None, 
         _fm_up_fg = "#051B1E" if _fm_theme in ("neon", "mocha") else "#FFFFFF"
         _fm_dl_bg = "#12FE78" if _fm_theme == "neon" else ("#9333EA" if _fm_theme == "space" else ("#8CE60A" if _fm_theme == "cyber" else ("#A6E3A1" if _fm_theme == "mocha" else "#4CAF50")))
         _fm_dl_fg = "#051B1E" if _fm_theme in ("neon", "cyber", "mocha") else "#FFFFFF"
+        if _fm_theme == "purple":
+            _fm_hdr_l, _fm_hdr_r = _fm_pal["btn_color"], "#456D7F"
+            _fm_nav_btn_bg = _fm_pal["btn_cancel_bg"]
+            _fm_up_bg, _fm_up_fg = "#456D7F", "#FFFFFF"
+            _fm_dl_bg, _fm_dl_fg = _fm_pal["btn_color"], "#FFFFFF"
 
         host_title = f" - {computer_name}" if computer_name else ""
         top.title(_("P2P Remote Desktop - Trình Quản Lý Tệp (File Manager){host_title}").format(host_title=host_title))
