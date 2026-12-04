@@ -116,11 +116,12 @@ class GradientPillButton(tk.Canvas):
         self._hovered = False
         self._focused = False
         self._photo_ref = None
+        self._img_item_id = None
+        self._txt_item_id = None
         self._local_cache = {}
         self._is_kb_focusable = True
 
         self.bind("<Configure>", self._redraw)
-        self.bind("<Map>", self._redraw, add="+")
         self.bind("<Enter>", self._on_enter)
         self.bind("<Leave>", self._on_leave)
         self.bind("<Button-1>", self._on_click)
@@ -261,19 +262,29 @@ class GradientPillButton(tk.Canvas):
                 photo = ImageTk.PhotoImage(out, master=self)
                 self._local_cache[key] = photo
             self._photo_ref = photo
-            self.delete("all")
-            self.create_image(0, 0, anchor="nw", image=photo)
             t_col = "#9CA3AF" if self._state == "disabled" else self._text_color
-            self.create_text(w // 2, h // 2, text=self._text, fill=t_col, font=self._font)
+            if self._img_item_id is not None and self._txt_item_id is not None:
+                try:
+                    self.itemconfigure(self._img_item_id, image=photo)
+                    self.coords(self._txt_item_id, w // 2, h // 2)
+                    self.itemconfigure(self._txt_item_id, text=self._text, fill=t_col, font=self._font)
+                    return
+                except Exception:
+                    pass
+            self.delete("all")
+            self._img_item_id = self.create_image(0, 0, anchor="nw", image=photo)
+            self._txt_item_id = self.create_text(w // 2, h // 2, text=self._text, fill=t_col, font=self._font)
         except Exception:
+            self._img_item_id = None
+            self._txt_item_id = None
             self.delete("all")
             self.configure(bg=self._stops[0])
             self.create_text(w // 2, h // 2, text=self._text, fill=self._text_color, font=self._font)
 
 
-def redraw_ctk_widget_tree(root_widget):
-    """Ép vẽ lại toàn bộ cây widget CustomTkinter, GradientPillButton và tk.Canvas sau khi
-    chuyển đổi phiên RDP -> Console (tscon / WM_DISPLAYCHANGE) hoặc khi bung cửa sổ từ khay hệ thống."""
+def redraw_ctk_widget_tree(root_widget, flush_image_cache=False):
+    """Ép vẽ lại mượt (không nháy) toàn bộ cây widget CustomTkinter, GradientPillButton và tk.Canvas
+    sau khi chuyển đổi phiên RDP -> Console (tscon / WM_DISPLAYCHANGE)."""
     if root_widget is None:
         return
     try:
@@ -298,7 +309,8 @@ def redraw_ctk_widget_tree(root_widget):
 
         try:
             if isinstance(w, GradientPillButton):
-                w._local_cache.clear()
+                if flush_image_cache:
+                    w._local_cache.clear()
                 w._redraw()
                 cw = max(1, int(w.winfo_width() or 1))
                 ch = max(1, int(w.winfo_height() or 1))
@@ -321,21 +333,10 @@ def redraw_ctk_widget_tree(root_widget):
                         if cnv.winfo_exists():
                             cw = max(1, int(cnv.winfo_width() or 1))
                             ch = max(1, int(cnv.winfo_height() or 1))
-                            tmp_id = cnv.create_rectangle(0, 0, cw, ch, outline="", fill="")
-                            cnv.delete(tmp_id)
                             cnv.event_generate("<Expose>", x=0, y=0, width=cw, height=ch)
                     except Exception:
                         pass
-            elif isinstance(w, tk.Canvas):
-                try:
-                    cw = max(1, int(w.winfo_width() or 1))
-                    ch = max(1, int(w.winfo_height() or 1))
-                    tmp_id = w.create_rectangle(0, 0, cw, ch, outline="", fill="")
-                    w.delete(tmp_id)
-                    w.event_generate("<Expose>", x=0, y=0, width=cw, height=ch)
-                except Exception:
-                    pass
-            elif isinstance(w, (tk.Label, tk.Button, tk.Entry, tk.Checkbutton, tk.Frame)):
+            elif isinstance(w, (tk.Canvas, tk.Label, tk.Button, tk.Entry, tk.Checkbutton, tk.Frame)):
                 try:
                     cw = max(1, int(w.winfo_width() or 1))
                     ch = max(1, int(w.winfo_height() or 1))

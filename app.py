@@ -1144,12 +1144,22 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
         # Restore Event Listener for waking the GUI
         if not self.is_headless:
             self._session_ui_redraw_queue = []
+            self._was_unmapped = False
+            self._session_surface_dirty = False
+            if sys.platform == "win32":
+                try:
+                    import ctypes
+                    _u = ctypes.windll.user32
+                    self._last_display_session_sig = (bool(_u.GetSystemMetrics(4096)), int(_u.GetSystemMetrics(0)), int(_u.GetSystemMetrics(1)))
+                except Exception:
+                    self._last_display_session_sig = None
+            self.bind("<Unmap>", self._on_root_window_unmapped, add="+")
             self.bind("<Map>", self._on_root_window_mapped, add="+")
             threading.Thread(target=self.restore_event_listener_thread, daemon=True).start()
             threading.Thread(target=self.screen_cover_event_listener_thread, daemon=True).start()
             if sys.platform == "win32":
                 threading.Thread(target=self.gui_session_display_listener_thread, daemon=True).start()
-                self.after(400, self._poll_session_ui_events)
+                self.after(600, self._poll_session_ui_events)
     def screen_cover_event_listener_thread(self):
         if sys.platform != "win32":
             return
@@ -1221,16 +1231,30 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
                 time.sleep(0.5)
                 break
 
-    def _on_root_window_mapped(self, event=None):
-        """Khi cửa sổ chính được mở lại từ Taskbar / Tray (Map), ép vẽ lại toàn bộ CustomTkinter & GDI."""
+    def _on_root_window_unmapped(self, event=None):
+        """Ghi nhận cửa sổ chính thực sự bị thu nhỏ / ẩn xuống khay hệ thống (tránh nhầm với sự kiện Map lúc mới mở app)."""
         if event is not None and getattr(event, "widget", None) is not self:
             return
-        self.schedule_session_ui_redraw("root_map")
+        self._was_unmapped = True
+
+    def _on_root_window_mapped(self, event=None):
+        """Chỉ vẽ lại khi cửa sổ thực sự được mở lại sau khi thu nhỏ / ẩn, KHÔNG chạy lặp lúc khởi động ban đầu."""
+        if event is not None and getattr(event, "widget", None) is not self:
+            return
+        if not getattr(self, "_was_unmapped", False):
+            return
+        self._was_unmapped = False
+        if getattr(self, "_session_surface_dirty", False):
+            self._session_surface_dirty = False
+            self.force_repaint(deep=True, flush_images=True)
+        else:
+            self.force_repaint(deep=False)
 
     def schedule_session_ui_redraw(self, reason=""):
-        """Lên lịch vẽ lại sâu theo nhiều nhịp để bao phủ trọn quá trình ngắt MS RDP -> tscon -> Console."""
+        """Chỉ kích hoạt khi có sự kiện chuyển đổi phiên RDP <-> Console hoặc đổi độ phân giải màn hình."""
         if getattr(self, "is_headless", False):
             return
+        self._session_surface_dirty = True
         prev_ids = getattr(self, "_ui_redraw_after_ids", None)
         if prev_ids:
             for aid in prev_ids:
@@ -1238,14 +1262,31 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
                     self.after_cancel(aid)
                 except Exception:
                     pass
-        new_ids = []
-        for delay_ms in (25, 180, 600, 1400, 2600):
-            try:
-                aid = self.after(delay_ms, lambda: self.force_repaint(deep=True))
-                new_ids.append(aid)
-            except Exception:
-                pass
-        self._ui_redraw_after_ids = new_ids
+        self._ui_redraw_after_ids = []
+
+        def _attempt_redraw(attempt=0, flush_img=True):
+            ok = self.force_repaint(deep=True, flush_images=flush_img)
+            if ok:
+                self._session_surface_dirty = False
+                # Thêm duy nhất 1 nhịp kiểm tra êm sau 800ms (không xóa cache ảnh -> không nháy) phòng tscon hoàn tất trễ sau WTS_REMOTE_DISCONNECT
+                if flush_img:
+                    try:
+                        aid_follow = self.after(800, lambda: self.force_repaint(deep=True, flush_images=False))
+                        self._ui_redraw_after_ids = [aid_follow]
+                    except Exception:
+                        pass
+            elif attempt < 10:
+                try:
+                    aid_retry = self.after(300, lambda: _attempt_redraw(attempt + 1, True))
+                    self._ui_redraw_after_ids = [aid_retry]
+                except Exception:
+                    pass
+
+        try:
+            aid_first = self.after(120, lambda: _attempt_redraw(0, True))
+            self._ui_redraw_after_ids = [aid_first]
+        except Exception:
+            pass
 
     def gui_session_display_listener_thread(self):
         """Lắng nghe trực tiếp WM_WTSSESSION_CHANGE và WM_DISPLAYCHANGE trên tiến trình GUI Windows
@@ -1279,10 +1320,6 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
 
             WM_WTSSESSION_CHANGE = 0x02B1
             WM_DISPLAYCHANGE = 0x007E
-            WM_DPICHANGED = 0x02E0
-            WM_SYSCOLORCHANGE = 0x0015
-            WM_THEMECHANGED = 0x031A
-            WM_DWMCOMPOSITIONCHANGED = 0x031E
 
             def _push_redraw(reason_tag):
                 q = getattr(self, "_session_ui_redraw_queue", None)
@@ -1298,7 +1335,7 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
                             print(f"[GUI] WM_WTSSESSION_CHANGE code={code} -> queueing deep UI redraw")
                             _push_redraw(f"wts_{code}")
                         return 0
-                    if msg in (WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SYSCOLORCHANGE, WM_THEMECHANGED, WM_DWMCOMPOSITIONCHANGED):
+                    if msg == WM_DISPLAYCHANGE:
                         _push_redraw(f"wm_{int(msg):#x}")
                 except Exception:
                     pass
@@ -1758,7 +1795,7 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
         except Exception as e:
             pass
 
-    def force_repaint(self, deep=False):
+    def force_repaint(self, deep=False, flush_images=False):
         """Ép Tkinter / CustomTkinter và Windows GDI vẽ lại toàn bộ cửa sổ (không dùng RDW_ERASE)."""
         try:
             if not self.winfo_exists():
@@ -1778,7 +1815,7 @@ class UnifiedApp(tk.Tk, HostMixin, NetworkMixin, SavedListMixin):
             if deep:
                 try:
                     from gui.ctk_ui import redraw_ctk_widget_tree
-                    redraw_ctk_widget_tree(self)
+                    redraw_ctk_widget_tree(self, flush_image_cache=flush_images)
                 except Exception:
                     pass
                 try:
@@ -3945,6 +3982,7 @@ Comment=Remote Desktop P2P AutoStart
             self.state("normal")
         except Exception:
             pass
+        had_layered_cleared = False
         if getattr(self, "_last_applied_theme", "") == "crystal":
             try:
                 self.attributes("-alpha", 0.88)
@@ -3969,12 +4007,13 @@ Comment=Remote Desktop P2P AutoStart
                             style = user32.GetWindowLongW(ctypes.c_void_p(h), GWL_EXSTYLE)
                             if style & WS_EX_LAYERED:
                                 user32.SetWindowLongW(ctypes.c_void_p(h), GWL_EXSTYLE, style & ~WS_EX_LAYERED)
+                                had_layered_cleared = True
             except Exception:
                 pass
         try:
             self.lift()
             self.attributes("-topmost", True)
-            self.after(400, lambda: (self.attributes("-topmost", False), self.force_repaint(deep=True)))
+            self.after(400, lambda: self.attributes("-topmost", False))
             self.focus_force()
         except Exception:
             pass
@@ -3988,8 +4027,12 @@ Comment=Remote Desktop P2P AutoStart
                         pass
         except Exception:
             pass
-        self.force_repaint(deep=True)
-        self.schedule_session_ui_redraw("restore_window")
+        need_deep = had_layered_cleared or getattr(self, "_session_surface_dirty", False)
+        if need_deep:
+            self._session_surface_dirty = False
+            self.force_repaint(deep=True, flush_images=True)
+        else:
+            self.force_repaint(deep=False)
         print("[Tray] Main window restored.")
         
 
