@@ -2896,14 +2896,19 @@ def run_clipboard_agent_mode():
                                 continue
                             dst = os.path.join(dest_dir, base)
                             if os.path.exists(dst):
-                                try:
-                                    _clear_win_attrs(dst)
-                                    if os.path.isdir(dst) and not os.path.islink(dst):
-                                        shutil.rmtree(dst, ignore_errors=True)
-                                    else:
-                                        os.remove(dst)
-                                except Exception:
-                                    _retry_remove_path(dst)
+                                # Không xóa lặng file đích thật trước khi di chuyển —
+                                # tránh xóa nhầm file của bản paste khác khi 2 file khác tên
+                                # trùng đích hoặc race condition. Nếu src đã ở đích thì bỏ qua.
+                                if os.path.normcase(os.path.abspath(dst)) == os.path.normcase(os.path.abspath(p)):
+                                    _unhide_win_path(p)
+                                    _clear_win_attrs(p)
+                                    continue
+                                # Đổi tên đích để không ghi đè file khác tên.
+                                name, ext = os.path.splitext(base)
+                                i = 1
+                                while os.path.exists(dst):
+                                    dst = os.path.join(dest_dir, f"{name} ({i}){ext}")
+                                    i += 1
                             _unhide_win_path(p)
                             _clear_win_attrs(p)
                             mv_ok = False

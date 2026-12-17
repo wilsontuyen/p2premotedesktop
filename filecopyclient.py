@@ -5072,14 +5072,13 @@ class FileCopyClientMixin:
         xid = transfer.get("xfer_id")
         job = job or (getattr(self, "_xfer_jobs", None) or {}).get(xid)
         paths = job["paths"] if job is not None else self.batch_paths
-        top_level_name = str(filename or "").replace("\\", "/").split("/")[0]
-        if dest:
-            top_level_path = os.path.join(dest, top_level_name)
-        else:
-            base_save = (job or {}).get("save_dir") or self.target_save_dir
-            top_level_path = os.path.join(_xfer_staging_dir(base_save, xid), top_level_name)
-        if top_level_path not in paths:
-            paths.append(top_level_path)
+        # Dùng đường dẫn đầy đủ của file vừa xử lý làm key, không chỉ thư mục cha
+        # đầu tiên. Tránh bị chặn khi nhiều file KHÁC TÊN nằm trong cùng thư mục con
+        # (vd: folder/a.txt và folder/b.txt) — trước đây top_level_name trùng nhau
+        # nên chỉ 1 path được append vào job["paths"], agent chỉ nhận 1 file.
+        key_path = final_path if final_path else path
+        if key_path not in paths:
+            paths.append(key_path)
         log_debug(f"[file_end] Đã xử lý xong file: {filename} dest={final_path}")
 
     def _complete_batch_after_files(self, packet):
